@@ -34,12 +34,13 @@ public class AuthService {
         // 3. Générer le token JWT
         String jwtToken = jwtService.generateToken(utilisateur);
 
-        // 4. Retourner la réponse avec le token
+        // 4. Retourner la réponse avec l'ID et le token
         return JwtResponseDto.builder()
+                .id(utilisateur.getId())
                 .token(jwtToken)
                 .email(utilisateur.getEmail())
                 .nomComplet(utilisateur.getPrenom() + " " + utilisateur.getNom())
-                .role(utilisateur.getRole())         // On injecte le rôle
+                .role(utilisateur.getRole())
                 .statut(utilisateur.getStatut())
                 .build();
     }

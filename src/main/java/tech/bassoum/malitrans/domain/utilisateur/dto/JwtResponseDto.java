@@ -12,10 +12,11 @@ import tech.bassoum.malitrans.domain.utilisateur.enums.StatutUtilisateur;
 @NoArgsConstructor
 @AllArgsConstructor
 public class JwtResponseDto {
-    private String token;
+    private Long id;
     private String type = "Bearer";
     private String email;
     private String nomComplet;
     private RoleUtilisateur role;       // Ajouté ici
     private StatutUtilisateur statut;
+    private String token;
 }

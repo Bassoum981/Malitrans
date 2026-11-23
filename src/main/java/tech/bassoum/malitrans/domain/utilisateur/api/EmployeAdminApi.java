@@ -21,6 +21,7 @@ public class EmployeAdminApi {
     private final MecanicienService mecanicienService;
     private final ResponsableFlotteService responsableFlotteService;
     private final AgentExploitationService agentExploitationService;
+    private final ControleurService controleurService;
 
     // ==========================================
     // CHAUFFEURS (CRUD Complet)
@@ -193,6 +194,39 @@ public class EmployeAdminApi {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> supprimerAgentExploitation(@PathVariable Long id) {
         agentExploitationService.supprimerAgentExploitation(id);
+        return ResponseEntity.noContent().build();
+    }
+    // ==========================================
+    // CONTRÔLEURS (CRUD Complet)
+    // ==========================================
+    @PostMapping("/controleurs")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ControleurResponseDto> creerControleur(@Valid @RequestBody ControleurRequestDto requestDto) {
+        return new ResponseEntity<>(controleurService.creerControleur(requestDto), HttpStatus.CREATED);
+    }
+
+    @GetMapping("/controleurs")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<ControleurResponseDto>> listerControleurs() {
+        return ResponseEntity.ok(controleurService.listerTous());
+    }
+
+    @GetMapping("/controleurs/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ControleurResponseDto> obtenirControleurParId(@PathVariable Long id) {
+        return ResponseEntity.ok(controleurService.recupererParId(id));
+    }
+
+    @PutMapping("/controleurs/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ControleurResponseDto> modifierControleur(@PathVariable Long id, @Valid @RequestBody ControleurRequestDto requestDto) {
+        return ResponseEntity.ok(controleurService.modifierControleur(id, requestDto));
+    }
+
+    @DeleteMapping("/controleurs/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> supprimerControleur(@PathVariable Long id) {
+        controleurService.supprimerControleur(id);
         return ResponseEntity.noContent().build();
     }
 }

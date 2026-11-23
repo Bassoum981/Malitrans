@@ -6,6 +6,7 @@ public enum RoleUtilisateur {
     ROLE_ADMIN,
     ROLE_CAISSIER,
     ROLE_MECANICIEN,
+    ROLE_CONTROLEUR,
     RESPONSABLE_FLOTTE,
     AGENT_EXPLOITATION
 }

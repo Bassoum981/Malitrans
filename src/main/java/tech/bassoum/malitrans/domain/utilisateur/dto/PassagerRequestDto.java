@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
+import tech.bassoum.malitrans.domain.utilisateur.enums.RoleUtilisateur;
 
 @Data
 public class PassagerRequestDto {
@@ -21,6 +22,9 @@ public class PassagerRequestDto {
 
     @NotBlank(message = "Le prénom est obligatoire")
     private String prenom;
+
+    @NotBlank(message = "Le role")
+    private RoleUtilisateur role;
 
     @NotBlank(message = "Le téléphone est obligatoire")
     private String telephone;
