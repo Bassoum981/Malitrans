@@ -4,49 +4,72 @@
 
 ## 1. Objectif du MVP
 
-Exploiter **1 à 2 lignes pilotes à Bamako** de bout en bout :
+Exploiter **1 à 2 lignes pilotes à Bamako** de bout en bout, **paiement en espèces uniquement, entièrement traçable** :
 
-- l'**admin** planifie les trajets (bus + chauffeur + ligne + horaire) ;
-- le **passager** achète son billet ou son abonnement dans l'app, ou au guichet ;
-- le **contrôleur** valide à bord, même avec un réseau instable ;
-- l'**admin** voit les ventes et la fréquentation du jour.
+- l'**admin / agent d'exploitation** planifie les trajets (bus + chauffeur + ligne + horaire) ;
+- le **contrôleur-receveur** vend les billets **à la montée** dans le bus et vérifie les abonnements, **même sans réseau** ;
+- le **caissier d'agence** vend les abonnements et reçoit les versements d'espèces des receveurs ;
+- l'**admin** suit les recettes, les écarts de caisse et la fréquentation.
 
 ### Hors périmètre MVP
 
+- **Paiement mobile money** (reporté en v1.1 : intégration agrégateur trop complexe pour le pilote)
+- Achat de billet ou d'abonnement depuis l'app usager (pas de paiement en ligne)
+- Contrôleurs volants (le receveur est le seul agent à bord)
 - Maintenance complète (parcours mécanicien, historique, coûts)
-- Suivi GPS temps réel des bus
-- Recherche d'itinéraire multi-lignes avec correspondances
+- Suivi GPS temps réel, itinéraires multi-lignes avec correspondances
 - Notifications push, fidélité, multi-langue
 
 ---
 
-## 2. Concepts clés du modèle
+## 2. Règles métier validées
+
+| # | Règle |
+| :--- | :--- |
+| R1 | **Un billet = un trajet.** Il est acheté à la montée : l'acheter, c'est être dans le bus. |
+| R2 | La vente d'un billet n'est possible **que pendant le trajet** (entre heure de début et heure de fin). |
+| R3 | **Un trajet ne s'annule jamais.** Cycle : `PLANIFIE → EN_COURS → TERMINE`. |
+| R4 | **Panne en cours de route** : le trajet passe `INTERROMPU`, les passagers montent dans le **bus suivant de la même ligne avec leur billet** (transfert unique, tracé). |
+| R5 | **Pas de blocage sur la capacité** : le passager est déjà à bord. La capacité sert d'**indicateur** (taux de remplissage, alerte de surcharge). |
+| R6 | **Paiement en espèces uniquement.** Chaque encaissement est rattaché à l'agent, au trajet et à l'heure ; il est **immuable**. |
+| R7 | Une erreur de vente se corrige par **annulation avec motif** (contre-écriture), jamais par suppression. |
+| R8 | En fin de service, le receveur **verse ses espèces** au caissier : montant attendu (calculé) vs montant remis → **écart tracé et validé**. |
+| R9 | Les **abonnements** se vendent **en agence uniquement**, par le caissier (vérification d'identité). |
+| R10 | Le **POS du receveur fonctionne hors ligne** : vente et vérification sans réseau, synchronisation dès que possible. |
+
+---
+
+## 3. Concepts clés du modèle
 
 | Concept | Définition |
 | :--- | :--- |
-| **Affectation** | **Un trajet** : un bus + un chauffeur + une ligne + une date + heure de début/fin. C'est le « départ » sur lequel on vend un billet. |
-| **Billet** | Titre ponctuel lié à **un trajet**. Passager optionnel (vente anonyme au guichet/à bord). `VALIDE → UTILISE` au scan. |
-| **Titre de transport** | Abonnement lié à un passager, valable sur une période, prix issu de la `ConfigurationAbonnement` active. |
-| **Capacité** | `capaciteAssise + capaciteDebout` du bus ; placement libre, pas de siège. |
+| **Affectation (trajet)** | Un bus + un chauffeur + une ligne + une date + heure de début/fin. Statuts : `PLANIFIE`, `EN_COURS`, `TERMINE`, `INTERROMPU`. |
+| **Billet** | Émis à bord par le receveur, valable **pendant son trajet** (et une fois sur le trajet suivant de la ligne si son trajet est interrompu). Passager optionnel (vente anonyme). Statuts : `VALIDE`, `ANNULE`. |
+| **Titre de transport** | Abonnement nominatif vendu en agence, valable sur une période, prix issu de la `ConfigurationAbonnement` active. |
+| **Validation** | Trace d'une montée : abonné scanné, billet transféré (R4). Base de la fréquentation. |
+| **Paiement** | Encaissement espèces immuable : montant, agent, trajet (billet) ou agence (abonnement), horodatage, référence unique. |
+| **Versement** | Remise d'espèces d'un receveur au caissier : période, montant attendu, montant remis, écart, validé par. |
+| **Appareil (POS)** | Terminal enrôlé d'un receveur : identifiant, clé publique de signature, compteur de numérotation hors ligne. |
+| **Capacité** | `capaciteAssise + capaciteDebout` du bus — indicateur uniquement (R5). |
 
 ---
 
-## 3. État des lieux des parcours
+## 4. Rôles et parcours cibles
 
-| Acteur | Parcours principal | Niveau actuel | Manques principaux |
-| :--- | :--- | :--- | :--- |
-| Passager | Inscription → trajet → achat → QR | Fonctionnel | Pas de filtre trajets (ligne/date), pas d'API arrêts, paiement simulé, pas d'annulation |
-| Caissier | Vente billets / abonnements | Fonctionnel | Paiement non rattaché au caissier, pas de clôture de caisse |
-| Contrôleur | Scan billet / abonnement, vente à bord | Fonctionnel | Billet d'un autre trajet accepté, montées abonnés non tracées, pas de mode hors ligne |
-| Admin | RH, flotte, lignes, trajets, offres | Partiel | Pas de `PUT` véhicule / trajet, pas de reporting, pas de suspension de compte |
-| Responsable flotte | Gestion véhicules | Minimal | Impossible de changer l'état d'un véhicule |
-| Agent d'exploitation | Gestion lignes et trajets | Minimal | — |
-| Chauffeur | — | Inexistant | Pas de consultation de ses trajets |
-| Mécanicien | — | Inexistant | Domaine maintenance sans API |
+| Rôle | Parcours MVP |
+| :--- | :--- |
+| **Contrôleur (receveur)** | Ouvre son service sur un trajet → vend des billets en espèces (hors ligne possible) → scanne les abonnements → accepte les billets transférés après panne → signale une panne → clôt son service et verse ses espèces. |
+| **Caissier (agence)** | Crée/retrouve le compte passager (CNI) → vend ou renouvelle un abonnement en espèces → reçoit les versements des receveurs et valide les écarts → clôture sa propre caisse. |
+| **Passager (app)** | Consulte les lignes et horaires → affiche le QR de son abonnement → consulte son historique. **N'achète rien dans l'app.** |
+| **Chauffeur** | Consulte ses trajets du jour → démarre / termine un trajet → signale une panne. |
+| **Agent d'exploitation** | Gère lignes, arrêts et trajets ; suit les trajets en cours et interrompus. |
+| **Responsable de flotte** | Gère les véhicules et leur état. |
+| **Admin** | RH, offres d'abonnement, enrôlement des appareils, rapports de recettes et d'écarts. |
+| **Mécanicien** | Hors MVP. |
 
 ---
 
-## 4. Phases
+## 5. Phases
 
 Légende taille : **S** ≈ 1–2 j · **M** ≈ 3–5 j · **L** ≈ 1–2 semaines (estimations indicatives, 1 dev backend).
 
@@ -55,64 +78,68 @@ Légende taille : **S** ≈ 1–2 j · **M** ≈ 3–5 j · **L** ≈ 1–2 sema
 - [x] Sécurité par rôle (`@EnableMethodSecurity`, matrice d'accès dans `SecurityConfig`)
 - [x] Appartenance des données (`AccesService` : un passager n'accède qu'à ses ressources)
 - [x] Exceptions métier (`ResourceNotFoundException` 404, `BusinessException` 400) et handler global
-- [x] Suppression du siège, contrôle de capacité avec verrou pessimiste
-- [x] Cohérence des trajets (horaires, chevauchements chauffeur/bus, bus indisponible, vente sur trajet terminé)
+- [x] Suppression du siège
+- [x] Cohérence des trajets (horaires, chevauchements chauffeur/bus, bus indisponible)
+- [x] `GET /api/trajets` (recherche apps, places restantes)
 - [ ] **Enums** pour les statuts `String` (`Affectation.statut`, `Paiement.statut`, `Panne.gravite/etat`, `Maintenance.type`) — **M**
 - [ ] **Montants en `Long`** (FCFA, pas de centimes) au lieu de `Double` — inclus ci-dessus
-- [ ] **Tests d'intégration** Testcontainers MySQL : achat, capacité, contrôle, droits d'accès — **M**
+- [ ] **Tests d'intégration** Testcontainers MySQL sur les flux critiques — **M**
 - [ ] Profils `dev` / `prod`, configuration CORS explicite — **S**
 
-**Livrable** : filet de tests sur les flux critiques.
+> Sans Flyway, le schéma reste géré par `ddl-auto=update` : toute suppression de colonne/table, changement de type ou de valeur d'enum est livré avec son **script SQL manuel**.
 
-> Sans Flyway, le schéma reste géré par `ddl-auto=update` : toute suppression de colonne/table ou changement de type (ex. statut `String` → enum) nécessite un script SQL manuel fourni avec le changement.
+### Phase 1 — Billetterie « vente à bord » (refonte)
 
-### Phase 1 — Compléter les parcours cœur
+- [ ] Statut de trajet enum `PLANIFIE → EN_COURS → TERMINE` + `INTERROMPU` (R3, R4) — **S**
+- [ ] Vente de billet **réservée au contrôleur**, uniquement pendant le trajet (R1, R2) — **S**
+- [ ] Billet émis directement `VALIDE` ; suppression de `RESERVE` et `UTILISE` — **S**
+- [ ] **Capacité en indicateur** : suppression du blocage de vente, taux de remplissage et alerte de surcharge (R5) — **S**
+- [ ] Scan d'un billet = **vérification non consommante** (appartient au trajet, trajet en cours) — **S**
+- [ ] **Transfert après panne** : billet d'un trajet `INTERROMPU` accepté une fois sur le trajet suivant de la même ligne (R4) — **M**
+- [ ] Entité **`Validation`** : montées d'abonnés et transferts de billets — **M**
+- [ ] Souscription d'abonnement **réservée au caissier** (R9) ; retrait du droit d'achat pour le rôle passager — **S**
+- [ ] Annulation d'un billet par contre-écriture avec motif (R7) — **S**
 
-**Passager — trouver son trajet**
-- [x] `GET /api/trajets?ligneId=&date=&aVenir=true` (route de lecture apps, hors `/api/admin`, avec places restantes) — **S**
-- [ ] `GET /api/lignes/{id}` avec arrêts ordonnés + API CRUD des arrêts (admin) — **M**
-- [ ] Pagination de toutes les listes — **S**
+**À revoir dans le code déjà livré** : blocage de capacité à l'achat, passage `VALIDE → UTILISE` au scan, achat autorisé avant le départ, achat/souscription ouverts au rôle passager.
 
-**Contrôleur — contrôler le bon trajet**
-- [x] Le scan reçoit l'`affectationId` du bus du contrôleur ; refus d'un billet d'un autre trajet — **S**
-- [ ] Entité **`Validation`** (qui, quoi, quel trajet, quand) pour billets **et** abonnés — **M**
+### Phase 2 — Cash traçable
 
-**Exploitation — cycle de vie d'un trajet**
-- [ ] Statut enum `PLANIFIE → EN_COURS → TERMINE` / `ANNULE` — **S**
-- [ ] Chauffeur : `GET /api/chauffeur/trajets` (ses trajets du jour), démarrer / terminer un trajet — **M**
-- [ ] Annulation d'un trajet → annulation de ses billets — **S**
+- [ ] **Paiement immuable** : mode `ESPECES` (enum), agent encaisseur, trajet ou agence, horodatage ; aucune modification ni suppression (R6) — **M**
+- [ ] **Service du receveur** : ouverture sur un trajet / une journée, clôture — **S**
+- [ ] **Versement** : montant attendu calculé, montant remis déclaré, écart, validation par le caissier (R8) — **M**
+- [ ] Clôture de caisse du caissier d'agence (abonnements + versements reçus) — **S**
+- [ ] Rapports : recettes par agent / trajet / ligne / jour, écarts de caisse — **M**
 
-**Admin — compléter le CRUD**
-- [ ] `PUT` véhicule (dont son **état**) et `PUT` trajet — **S**
-- [ ] Signalement d'une panne → véhicule `EN_PANNE` (maintenance minimale) — **S**
+### Phase 3 — Terrain hors ligne (R10)
+
+- [ ] **Enrôlement des appareils POS** : identifiant, clé publique Ed25519 générée sur l'appareil — **S**
+- [ ] **Numérotation hors ligne** des billets : `MLT-{codeAppareil}-{compteur}` (aucune collision possible) — **S**
+- [ ] **QR signé** : billets signés par la clé de l'appareil émetteur, abonnements signés par le serveur — **M**
+- [ ] **Synchronisation par lot** `POST /api/sync/ventes` et `/api/sync/validations`, **idempotente** (rejouable sans doublon) — **M**
+- [ ] Contrôle à la synchronisation : vente horodatée dans la fenêtre du trajet (avec tolérance), double usage, ventes orphelines — **M**
+- [ ] Données embarquées au démarrage du service : trajets du jour, clés publiques des appareils, abonnements suspendus — **S**
+
+> Point à affiner : hors ligne, le POS du bus suivant ne sait pas toujours qu'un trajet est `INTERROMPU`. Règle proposée : accepter un billet de la **même ligne, même jour**, émis peu avant, et le **marquer pour audit** à la synchronisation.
+
+### Phase 4 — Exploitation et administration
+
+- [ ] Chauffeur : `GET /api/chauffeur/trajets` (ses trajets du jour), démarrer / terminer — **M**
+- [ ] **Signalement de panne** (chauffeur ou receveur) → trajet `INTERROMPU` + véhicule `EN_PANNE` + `Panne` créée — **S**
+- [ ] `PUT` véhicule (dont son état) et `PUT` trajet — **S**
+- [ ] `GET /api/lignes/{id}` avec arrêts ordonnés + API CRUD des arrêts — **M**
+- [ ] Pagination des listes — **S**
 - [ ] Suspension / réactivation d'un compte ou d'un abonnement — **S**
-- [ ] Endpoint d'annulation de billet (caissier / admin, avant le départ uniquement) — **S**
 
-### Phase 2 — Paiement et caisse
+### Phase 5 — Pilotage
 
-- [ ] Cycle `EN_ATTENTE → REUSSI / ECHOUE` ; billet `RESERVE → VALIDE` — **M**
-- [ ] Expiration automatique des réservations non payées (`@Scheduled`) → libère la capacité — **S**
-- [ ] **Espèces au guichet** : validation immédiate, paiement rattaché au caissier — **S**
-- [ ] **Mobile money** via agrégateur : webhook signé, idempotence, rapprochement — **L**
-- [ ] Clôture de caisse : total du jour par caissier et par mode de paiement — **S**
+- [ ] Tableau de bord : recettes du jour par ligne et par agent, écarts de caisse, taux de remplissage par trajet, fréquentation abonnés, trajets interrompus — **M**
+- [ ] Export CSV des ventes, versements et validations — **S**
 
-### Phase 3 — Sécurité du QR et terrain
+### Phase 6 — Mise en production du pilote
 
-- [ ] **QR signé** (Ed25519 côté serveur) pour billets et titres, durée de validité courte pour les abonnements — **M**
-- [ ] **Vérification hors ligne** dans l'app contrôleur avec la clé publique — **M** (côté app)
-- [ ] **Synchronisation** `POST /api/validations/sync` des montées hors ligne, détection de double usage — **M**
-- [ ] Distribution de la clé publique et de la liste des titres suspendus au démarrage de l'app — **S**
-
-### Phase 4 — Pilotage
-
-- [ ] Tableau de bord admin : ventes/jour/ligne, CA par mode de paiement, taux de remplissage par trajet, fréquentation abonnés — **M**
-- [ ] Export CSV des ventes et des validations — **S**
-
-### Phase 5 — Mise en production du pilote
-
-- [ ] **Flyway** (reporté depuis la phase 0) : script `V1` depuis le schéma final, passage à `ddl-auto=validate` — **S**
+- [ ] **Flyway** : script `V1` depuis le schéma final, passage à `ddl-auto=validate` — **S**
 - [ ] Dockerfile, healthcheck, déploiement Coolify, HTTPS — **S**
-- [ ] **Secrets en variables d'environnement** (JWT, MySQL, clé de signature QR, clés agrégateur) — **S**
+- [ ] **Secrets en variables d'environnement** (JWT, MySQL, clé de signature serveur) — **S**
 - [ ] Restreindre Actuator (`management.endpoints.web.exposure.include=*` expose tout aujourd'hui) — **S**
 - [ ] Sauvegarde MySQL quotidienne, logs structurés — **S**
 - [ ] Limitation des tentatives sur `/api/auth/connexion` — **S**
@@ -120,45 +147,62 @@ Légende taille : **S** ≈ 1–2 j · **M** ≈ 3–5 j · **L** ≈ 1–2 sema
 
 ---
 
-## 5. Ordre et dépendances
+## 6. Ordre et dépendances
 
 ```text
 Phase 0 (enums, tests)
-   └─> Phase 1 (parcours) ──┬─> Phase 2 (paiement) ──┐
-                            └─> Phase 3 (QR offline) ─┴─> Phase 4 (pilotage) ─> Phase 5 (prod + Flyway)
+   └─> Phase 1 (vente à bord) ─> Phase 2 (cash traçable) ─┐
+                             └─> Phase 3 (hors ligne) ────┴─> Phase 4 (exploitation) ─> Phase 5 (pilotage) ─> Phase 6 (prod)
 ```
 
-- **Flyway reporté à la mise en prod** : en développement, `ddl-auto=update` + SQL manuel quand nécessaire.
-- Phases 2 et 3 parallélisables.
-- **Chemin critique : le mobile money.** Contrat agrégateur et accès sandbox = délais externes, à lancer dès maintenant.
-- Estimation globale backend : **6 à 9 semaines** pour un dev seul (dépend surtout du mobile money et du temps passé sur les apps).
+- Les **enums de la phase 0** et la **phase 1** se recoupent (statuts de trajet et de billet) : à traiter ensemble.
+- Phases 2 et 3 parallélisables une fois la phase 1 posée.
+- **Chemin critique : le hors ligne (phase 3)**, qui implique aussi un gros travail dans l'app contrôleur.
+- Le signalement de panne (phase 4) est un prérequis fonctionnel du transfert (phase 1) : un endpoint minimal sera livré dès la phase 1.
+- Estimation globale backend : **6 à 8 semaines** pour un dev seul (indicative).
 
 ---
 
-## 6. Impact sur les clients
+## 7. Impact sur les clients
 
-| Phase | Back-office Laravel | App usager | App contrôleur |
+| Phase | Back-office Laravel | App usager | App contrôleur (POS) |
 | :--- | :--- | :--- | :--- |
 | 0 | Statuts envoyés en enum | — | — |
-| 1 | Écrans trajets, arrêts, pannes, annulation | Recherche de trajets | Envoi de l'`affectationId` au scan |
-| 2 | Caisse, clôture | Paiement asynchrone | — |
-| 3 | — | Affichage du QR signé | Vérification hors ligne + synchronisation |
-| 4 | Tableau de bord | — | — |
+| 1 | Vente de billets retirée du guichet ; souscription d'abonnement en agence | Suppression de l'achat | Vente à bord, scan non consommant, transferts |
+| 2 | Écrans versements, écarts, clôture | — | Ouverture / clôture de service, versement |
+| 3 | Enrôlement des appareils | QR d'abonnement signé | Mode hors ligne complet, synchronisation |
+| 4 | Pannes, arrêts, édition trajets / véhicules | Lignes et arrêts | Signalement de panne |
+| 5 | Tableau de bord | — | — |
 
 ### Changements déjà livrés à répercuter
 
 - `siegeId` retiré de la requête d'achat, `siegeNumero` retiré de la réponse billet
-- Erreurs : 404 (introuvable), 400 (règle métier, ex. « bus complet », « trajet terminé »), 401 (login), 403 (droits) au lieu de 500
+- Erreurs : 404 (introuvable), 400 (règle métier), 401 (login), 403 (droits) au lieu de 500
 - Création de trajet : `heureDebut` et `heureFin` obligatoires
 - Routes `GET/PUT/DELETE /api/auth/passagers/{id}` désormais protégées par token
-- Scan billet : `POST /api/billets/controler/{numeroBillet}?affectationId=` — paramètre **obligatoire** (400 sinon)
+- Scan billet : `POST /api/billets/controler/{numeroBillet}?affectationId=` — paramètre **obligatoire**
 - Nouvelle route `GET /api/trajets` pour les apps (à utiliser à la place de `/api/admin/affectations`)
 
 ---
 
-## 7. Décisions à prendre
+## 8. Décisions
 
-1. **Paiement au lancement** : espèces seules (guichet + à bord) et mobile money en v1.1, ou mobile money dès le pilote ? Si oui, quel agrégateur ?
-2. **Contrôle hors ligne obligatoire pour le MVP ?** (recommandé vu le réseau à bord, mais ajoute la phase 3 au chemin critique)
-3. **Périmètre du pilote** : nombre de lignes et de bus.
-4. **Trajet annulé** : remboursement, avoir ou report sur le trajet suivant ?
+### Prises
+
+| Sujet | Décision |
+| :--- | :--- |
+| Paiement | Espèces uniquement, traçabilité complète ; mobile money en v1.1 |
+| Billet | Un billet par trajet, acheté à la montée |
+| Vendeur à bord | Le contrôleur joue le rôle de receveur |
+| Abonnements | Vendus en agence par le caissier |
+| Annulation de trajet | Impossible |
+| Panne en route | Passagers transférés sur le bus suivant avec leur billet |
+| Capacité | Indicateur, pas de blocage |
+| Hors ligne | Obligatoire dès le MVP (vente et vérification) |
+| Flyway | Reporté à la mise en production |
+
+### Restant à prendre
+
+1. **Périmètre du pilote** : nombre de lignes et de bus.
+2. **Fréquence des versements** : à chaque fin de trajet, de service ou de journée ?
+3. **Tolérance hors ligne pour les transferts** : délai maximal entre l'émission du billet et sa présentation sur le bus suivant.
