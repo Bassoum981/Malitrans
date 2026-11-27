@@ -55,7 +55,10 @@ public abstract class Utilisateur implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority(this.role.name()));
+        // Garantit le préfixe ROLE_ (certains rôles historiques en base ne l'ont pas) pour que hasRole() fonctionne partout
+        String roleName = this.role.name();
+        String authority = roleName.startsWith("ROLE_") ? roleName : "ROLE_" + roleName;
+        return List.of(new SimpleGrantedAuthority(authority));
     }
 
     @Override

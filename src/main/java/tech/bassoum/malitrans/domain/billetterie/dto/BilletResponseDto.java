@@ -21,6 +21,5 @@ public record BilletResponseDto(
         String ligneNom,
         LocalDate dateTrajet,
         LocalTime heureDebut,
-        String busImmatriculation,
-        String siegeNumero
+        String busImmatriculation
 ) {}

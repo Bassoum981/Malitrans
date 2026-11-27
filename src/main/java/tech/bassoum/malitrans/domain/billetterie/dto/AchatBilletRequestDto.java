@@ -9,8 +9,6 @@ public record AchatBilletRequestDto(
         @NotNull(message = "L'affectation est obligatoire")
         Long affectationId,
 
-        Long siegeId,
-
         @NotBlank(message = "Le mode de paiement est obligatoire")
         String modePaiement,
 

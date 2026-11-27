@@ -1,5 +1,6 @@
 package tech.bassoum.malitrans.domain.utilisateur.service;
 
+import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -50,7 +51,7 @@ public class PassagerService {
     @Transactional(readOnly = true)
     public PassagerResponseDto recupererPassagerParId(Long id) {
         Passager passager = passagerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Passager introuvable avec l'ID : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Passager introuvable avec l'ID : " + id));
         return passagerMapper.toDto(passager);
     }
 
@@ -66,7 +67,7 @@ public class PassagerService {
     @Transactional
     public PassagerResponseDto modifierPassager(Long id, PassagerRequestDto requestDto) {
         Passager passagerExistant = passagerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Passager introuvable avec l'ID : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Passager introuvable avec l'ID : " + id));
 
         // Vérifier si l'email change et s'il est déjà pris par un autre utilisateur
         if (!passagerExistant.getEmail().equals(requestDto.getEmail())
@@ -95,7 +96,7 @@ public class PassagerService {
     @Transactional
     public void supprimerPassager(Long id) {
         if (!passagerRepository.existsById(id)) {
-            throw new RuntimeException("Passager introuvable avec l'ID : " + id);
+            throw new ResourceNotFoundException("Passager introuvable avec l'ID : " + id);
         }
         passagerRepository.deleteById(id);
     }

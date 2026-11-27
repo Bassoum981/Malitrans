@@ -17,11 +17,11 @@ import java.util.function.Function;
 @Service
 public class JwtService {
 
-    // Clé secrète encodée en Base64 (idéalement à placer dans application.yml)
-    @Value("${application.security.jwt.secret-key:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}")
+    // Clé secrète encodée en Base64, définie dans application.properties
+    @Value("${application.security.jwt.secret-key}")
     private String secretKey;
 
-    @Value("${application.security.jwt.expiration:86400000}") // 24 heures par défaut
+    @Value("${application.security.jwt.expiration}")
     private long jwtExpiration;
 
     // Extraire le nom d'utilisateur (l'email dans notre cas) du token

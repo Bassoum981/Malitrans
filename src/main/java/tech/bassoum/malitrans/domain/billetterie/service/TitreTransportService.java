@@ -1,5 +1,7 @@
 package tech.bassoum.malitrans.domain.billetterie.service;
 
+import tech.bassoum.malitrans.shared.exception.BusinessException;
+import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,7 +34,7 @@ public class TitreTransportService {
     @Transactional
     public TitreTransportResponseDto souscrireOuRenouveler(SouscriptionTitreRequestDto request) {
         Passager passager = passagerRepository.findById(request.passagerId())
-                .orElseThrow(() -> new RuntimeException("Passager introuvable avec l'ID : " + request.passagerId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Passager introuvable avec l'ID : " + request.passagerId()));
 
         ConfigurationAbonnement config = configurationService.getConfigurationActive();
         LocalDateTime maintenant = LocalDateTime.now();
@@ -84,18 +86,18 @@ public class TitreTransportService {
     @Transactional
     public TitreTransportResponseDto verifierTitre(String codeTitre) {
         TitreTransport titre = titreRepository.findByCodeTitre(codeTitre)
-                .orElseThrow(() -> new RuntimeException("Titre de transport introuvable : " + codeTitre));
+                .orElseThrow(() -> new ResourceNotFoundException("Titre de transport introuvable : " + codeTitre));
 
         LocalDateTime maintenant = LocalDateTime.now();
 
         if (titre.getStatut() == StatutTitreTransport.SUSPENDU) {
-            throw new RuntimeException("Titre de transport suspendu.");
+            throw new BusinessException("Titre de transport suspendu.");
         }
 
         if (maintenant.isAfter(titre.getDateFin())) {
             titre.setStatut(StatutTitreTransport.EXPIRE);
             titreRepository.save(titre);
-            throw new RuntimeException("Titre de transport expiré le " + titre.getDateFin());
+            throw new BusinessException("Titre de transport expiré le " + titre.getDateFin());
         }
 
         return mapToResponse(titre);

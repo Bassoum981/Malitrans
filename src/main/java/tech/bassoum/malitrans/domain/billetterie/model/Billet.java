@@ -6,7 +6,6 @@ import tech.bassoum.malitrans.domain.billetterie.enums.StatutBillet;
 import tech.bassoum.malitrans.domain.exploitation.model.Affectation;
 import tech.bassoum.malitrans.domain.paiement.model.Paiement;
 import tech.bassoum.malitrans.domain.utilisateur.model.Passager;
-import tech.bassoum.malitrans.domain.vehicule.model.Siege;
 
 import java.time.LocalDateTime;
 
@@ -42,11 +41,6 @@ public class Billet {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "affectation_id", nullable = false)
     private Affectation affectation;
-
-    // Le siège réservé (optionnel en transport urbain)
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "siege_id", nullable = true)
-    private Siege siege;
 
     // La transaction financière associée
     @OneToOne(fetch = FetchType.LAZY)

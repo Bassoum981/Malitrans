@@ -17,9 +17,6 @@ public interface BilletRepository extends JpaRepository<Billet, Long> {
 
     List<Billet> findByAffectationId(Long affectationId);
 
-    boolean existsByAffectationIdAndSiegeIdAndStatutIn(
-            Long affectationId,
-            Long siegeId,
-            List<StatutBillet> statuts
-    );
+    // Nombre de billets occupant une place sur un trajet (contrôle de capacité)
+    long countByAffectationIdAndStatutIn(Long affectationId, List<StatutBillet> statuts);
 }

@@ -1,5 +1,6 @@
 package tech.bassoum.malitrans.domain.billetterie.service;
 
+import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +20,7 @@ public class ConfigurationAbonnementService {
     @Transactional(readOnly = true)
     public ConfigurationAbonnement getConfigurationActive() {
         return configRepository.findFirstByActifTrueOrderByIdDesc()
-                .orElseThrow(() -> new RuntimeException("Aucune configuration d'abonnement active trouvée."));
+                .orElseThrow(() -> new ResourceNotFoundException("Aucune configuration d'abonnement active trouvée."));
     }
 
     @Transactional(readOnly = true)
@@ -37,7 +38,7 @@ public class ConfigurationAbonnementService {
     @Transactional
     public ConfigurationAbonnementResponseDto updateConfiguration(Long id, ConfigurationAbonnementRequestDto request) {
         ConfigurationAbonnement config = configRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Configuration introuvable avec l'ID : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Configuration introuvable avec l'ID : " + id));
 
         config.setLibelle(request.libelle());
         config.setPrix(request.prix());

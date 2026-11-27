@@ -1,5 +1,6 @@
 package tech.bassoum.malitrans.domain.utilisateur.service;
 
+import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -52,7 +53,7 @@ public class MecanicienService {
     @Transactional(readOnly = true)
     public MecanicienResponseDto recupererParId(Long id) {
         Mecanicien mec = mecanicienRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Mécanicien introuvable avec l'ID : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Mécanicien introuvable avec l'ID : " + id));
         return mapToResponseDto(mec);
     }
 
@@ -68,7 +69,7 @@ public class MecanicienService {
     @Transactional
     public MecanicienResponseDto modifierMecanicien(Long id, MecanicienRequestDto dto) {
         Mecanicien mec = mecanicienRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Mécanicien introuvable avec l'ID : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Mécanicien introuvable avec l'ID : " + id));
 
         // Vérifier l'unicité de l'email s'il est modifié
         if (!mec.getEmail().equals(dto.getEmail()) && utilisateurRepository.existsByEmail(dto.getEmail())) {
@@ -100,7 +101,7 @@ public class MecanicienService {
     @Transactional
     public void supprimerMecanicien(Long id) {
         if (!mecanicienRepository.existsById(id)) {
-            throw new RuntimeException("Mécanicien introuvable avec l'ID : " + id);
+            throw new ResourceNotFoundException("Mécanicien introuvable avec l'ID : " + id);
         }
         mecanicienRepository.deleteById(id);
     }

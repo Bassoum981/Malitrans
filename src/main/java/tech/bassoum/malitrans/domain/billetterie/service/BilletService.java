@@ -1,5 +1,7 @@
 package tech.bassoum.malitrans.domain.billetterie.service;
 
+import tech.bassoum.malitrans.shared.exception.BusinessException;
+import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,9 +17,7 @@ import tech.bassoum.malitrans.domain.paiement.model.Paiement;
 import tech.bassoum.malitrans.domain.paiement.repository.PaiementRepository;
 import tech.bassoum.malitrans.domain.utilisateur.model.Passager;
 import tech.bassoum.malitrans.domain.utilisateur.repository.PassagerRepository;
-import tech.bassoum.malitrans.domain.vehicule.enums.EtatSiege;
-import tech.bassoum.malitrans.domain.vehicule.model.Siege;
-import tech.bassoum.malitrans.domain.vehicule.repository.SiegeRepository;
+import tech.bassoum.malitrans.domain.vehicule.model.Vehicule;
 
 import java.time.LocalDateTime;
 import java.time.Year;
@@ -28,10 +28,13 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class BilletService {
 
+    // Statuts qui occupent une place dans le bus (ANNULE libère la place)
+    private static final List<StatutBillet> STATUTS_OCCUPANT_UNE_PLACE =
+            List.of(StatutBillet.RESERVE, StatutBillet.VALIDE, StatutBillet.UTILISE);
+
     private final BilletRepository billetRepository;
     private final PassagerRepository passagerRepository;
     private final AffectationRepository affectationRepository;
-    private final SiegeRepository siegeRepository;
     private final PaiementRepository paiementRepository;
 
     @Transactional
@@ -40,41 +43,19 @@ public class BilletService {
         Passager passager = null;
         if (request.passagerId() != null) {
             passager = passagerRepository.findById(request.passagerId())
-                    .orElseThrow(() -> new RuntimeException("Passager introuvable avec l'ID : " + request.passagerId()));
+                    .orElseThrow(() -> new ResourceNotFoundException("Passager introuvable avec l'ID : " + request.passagerId()));
         }
 
-        // 2. Affectation et tarif de la ligne
-        Affectation affectation = affectationRepository.findById(request.affectationId())
-                .orElseThrow(() -> new RuntimeException("Affectation introuvable avec l'ID : " + request.affectationId()));
+        // 2. Affectation et tarif de la ligne (verrouillée jusqu'à la fin de la transaction)
+        Affectation affectation = affectationRepository.findByIdForUpdate(request.affectationId())
+                .orElseThrow(() -> new ResourceNotFoundException("Affectation introuvable avec l'ID : " + request.affectationId()));
 
         if (affectation.getLigne() == null || affectation.getLigne().getTarif() == null) {
-            throw new RuntimeException("Aucune ligne ou aucun tarif n'est défini pour cette affectation.");
+            throw new BusinessException("Aucune ligne ou aucun tarif n'est défini pour cette affectation.");
         }
 
-        // 3. Siège strictement optionnel en transport urbain (placement libre si null)
-        Siege siege = null;
-        if (request.siegeId() != null) {
-            siege = siegeRepository.findById(request.siegeId())
-                    .orElseThrow(() -> new RuntimeException("Siège introuvable avec l'ID : " + request.siegeId()));
-
-            if (affectation.getVehicule() != null && siege.getVehicule() != null
-                    && !siege.getVehicule().getId().equals(affectation.getVehicule().getId())) {
-                throw new RuntimeException("Ce siège n'appartient pas au bus affecté à ce trajet.");
-            }
-
-            if (siege.getEtat() == EtatSiege.HORS_SERVICE) {
-                throw new RuntimeException("Ce siège est actuellement hors service.");
-            }
-
-            boolean dejaPris = billetRepository.existsByAffectationIdAndSiegeIdAndStatutIn(
-                    affectation.getId(),
-                    siege.getId(),
-                    List.of(StatutBillet.RESERVE, StatutBillet.VALIDE)
-            );
-            if (dejaPris) {
-                throw new RuntimeException("Ce siège est déjà réservé pour ce trajet.");
-            }
-        }
+        // 3. Contrôle de capacité du bus (placement libre, assis + debout)
+        verifierCapaciteDisponible(affectation);
 
         // 4. Paiement de type BILLET (sans passager si achat ponctuel anonyme)
         String refPaiement = (request.referencePaiement() != null && !request.referencePaiement().isBlank())
@@ -100,7 +81,6 @@ public class BilletService {
                 .statut(StatutBillet.VALIDE)
                 .passager(passager)
                 .affectation(affectation)
-                .siege(siege)
                 .paiement(paiement)
                 .build();
 
@@ -110,18 +90,18 @@ public class BilletService {
     @Transactional
     public BilletResponseDto validerEmbarquement(String numeroBillet) {
         Billet billet = billetRepository.findByNumeroBillet(numeroBillet)
-                .orElseThrow(() -> new RuntimeException("Billet invalide ou introuvable : " + numeroBillet));
+                .orElseThrow(() -> new ResourceNotFoundException("Billet invalide ou introuvable : " + numeroBillet));
 
         if (billet.getStatut() == StatutBillet.UTILISE) {
-            throw new RuntimeException("Alerte : Ce billet a déjà été utilisé !");
+            throw new BusinessException("Alerte : Ce billet a déjà été utilisé !");
         }
 
         if (billet.getStatut() == StatutBillet.ANNULE) {
-            throw new RuntimeException("Ce billet a été annulé et n'est plus valable.");
+            throw new BusinessException("Ce billet a été annulé et n'est plus valable.");
         }
 
         if (billet.getStatut() != StatutBillet.VALIDE) {
-            throw new RuntimeException("Ce billet n'est pas encore payé/validé.");
+            throw new BusinessException("Ce billet n'est pas encore payé/validé.");
         }
 
         billet.setStatut(StatutBillet.UTILISE);
@@ -131,10 +111,10 @@ public class BilletService {
     @Transactional
     public BilletResponseDto annulerBillet(Long billetId) {
         Billet billet = billetRepository.findById(billetId)
-                .orElseThrow(() -> new RuntimeException("Billet introuvable."));
+                .orElseThrow(() -> new ResourceNotFoundException("Billet introuvable."));
 
         if (billet.getStatut() == StatutBillet.UTILISE) {
-            throw new RuntimeException("Impossible d'annuler un billet déjà utilisé.");
+            throw new BusinessException("Impossible d'annuler un billet déjà utilisé.");
         }
 
         billet.setStatut(StatutBillet.ANNULE);
@@ -162,6 +142,29 @@ public class BilletService {
                 .toList();
     }
 
+    private void verifierCapaciteDisponible(Affectation affectation) {
+        Vehicule vehicule = affectation.getVehicule();
+        int capaciteTotale = valeurOuZero(vehicule.getCapaciteAssise()) + valeurOuZero(vehicule.getCapaciteDebout());
+
+        // Capacité non renseignée sur le véhicule : vente impossible tant qu'elle n'est pas configurée
+        if (capaciteTotale <= 0) {
+            throw new BusinessException("La capacité du bus " + vehicule.getImmatriculation()
+                    + " n'est pas renseignée : vente impossible pour ce trajet.");
+        }
+
+        long placesOccupees = billetRepository.countByAffectationIdAndStatutIn(
+                affectation.getId(), STATUTS_OCCUPANT_UNE_PLACE);
+
+        if (placesOccupees >= capaciteTotale) {
+            throw new BusinessException("Ce bus est complet pour ce trajet ("
+                    + placesOccupees + "/" + capaciteTotale + " places).");
+        }
+    }
+
+    private static int valeurOuZero(Integer valeur) {
+        return valeur != null ? valeur : 0;
+    }
+
     private String genererNumeroBillet() {
         String randomCode = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         return "MLT-" + Year.now().getValue() + "-" + randomCode;
@@ -187,8 +190,7 @@ public class BilletService {
                 b.getAffectation().getLigne() != null ? b.getAffectation().getLigne().getNom() : null,
                 b.getAffectation().getDate(),
                 b.getAffectation().getHeureDebut(),
-                b.getAffectation().getVehicule() != null ? b.getAffectation().getVehicule().getImmatriculation() : null,
-                b.getSiege() != null ? b.getSiege().getNumero() : "Placement libre"
+                b.getAffectation().getVehicule() != null ? b.getAffectation().getVehicule().getImmatriculation() : null
         );
     }
 }

@@ -1,5 +1,6 @@
 package tech.bassoum.malitrans.domain.utilisateur.service;
 
+import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -54,7 +55,7 @@ public class ResponsableFlotteService {
     @Transactional(readOnly = true)
     public ResponsableFlotteResponseDto recupererParId(Long id) {
         ResponsableFlotte responsable = responsableFlotteRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Responsable de flotte introuvable avec l'ID : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Responsable de flotte introuvable avec l'ID : " + id));
         return mapToResponseDto(responsable);
     }
 
@@ -70,7 +71,7 @@ public class ResponsableFlotteService {
     @Transactional
     public ResponsableFlotteResponseDto modifierResponsableFlotte(Long id, ResponsableFlotteRequestDto dto) {
         ResponsableFlotte responsableExistant = responsableFlotteRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Responsable de flotte introuvable avec l'ID : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Responsable de flotte introuvable avec l'ID : " + id));
 
         // Vérifier si l'email change et s'il est déjà pris par un autre utilisateur
         if (!responsableExistant.getEmail().equals(dto.getEmail())
@@ -102,7 +103,7 @@ public class ResponsableFlotteService {
     @Transactional
     public void supprimerResponsableFlotte(Long id) {
         if (!responsableFlotteRepository.existsById(id)) {
-            throw new RuntimeException("Responsable de flotte introuvable avec l'ID : " + id);
+            throw new ResourceNotFoundException("Responsable de flotte introuvable avec l'ID : " + id);
         }
         responsableFlotteRepository.deleteById(id);
     }

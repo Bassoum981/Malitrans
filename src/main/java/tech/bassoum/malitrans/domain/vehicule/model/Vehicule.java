@@ -3,7 +3,6 @@ package tech.bassoum.malitrans.domain.vehicule.model;
 import tech.bassoum.malitrans.domain.vehicule.enums.StatutVehicule;
 import jakarta.persistence.*;
 import lombok.*;
-import java.util.List;
 
 @Getter
 @Setter
@@ -46,7 +45,4 @@ public class Vehicule {
     @ManyToOne
     @JoinColumn(name = "depot_id")
     private Depot depot;
-
-    @OneToMany(mappedBy = "vehicule", cascade = CascadeType.ALL)
-    private List<Siege> sieges;
 }

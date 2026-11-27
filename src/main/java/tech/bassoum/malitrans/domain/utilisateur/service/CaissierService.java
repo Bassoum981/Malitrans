@@ -1,5 +1,6 @@
 package tech.bassoum.malitrans.domain.utilisateur.service;
 
+import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -66,7 +67,7 @@ public class CaissierService {
     @Transactional(readOnly = true)
     public CaissierResponseDto recupererParId(Long id) {
         Caissier caissier = caissierRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Caissier introuvable avec l'ID : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Caissier introuvable avec l'ID : " + id));
         return mapToDto(caissier);
     }
 
@@ -82,7 +83,7 @@ public class CaissierService {
     @Transactional
     public CaissierResponseDto modifierCaissier(Long id, CaissierRequestDto requestDto) {
         Caissier caissierExistant = caissierRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Caissier introuvable avec l'ID : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Caissier introuvable avec l'ID : " + id));
 
         // Vérifier l'unicité de l'email s'il change
         if (!caissierExistant.getEmail().equals(requestDto.getEmail())
@@ -124,7 +125,7 @@ public class CaissierService {
     @Transactional
     public void supprimerCaissier(Long id) {
         if (!caissierRepository.existsById(id)) {
-            throw new RuntimeException("Caissier introuvable avec l'ID : " + id);
+            throw new ResourceNotFoundException("Caissier introuvable avec l'ID : " + id);
         }
         caissierRepository.deleteById(id);
     }

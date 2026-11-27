@@ -1,5 +1,6 @@
 package tech.bassoum.malitrans.domain.utilisateur.service;
 
+import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -68,7 +69,7 @@ public class ChauffeurService {
     @Transactional(readOnly = true)
     public ChauffeurResponseDto recupererParId(Long id) {
         Chauffeur chauffeur = chauffeurRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Chauffeur introuvable avec l'ID : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Chauffeur introuvable avec l'ID : " + id));
         return mapToDto(chauffeur);
     }
 
@@ -84,7 +85,7 @@ public class ChauffeurService {
     @Transactional
     public ChauffeurResponseDto modifierChauffeur(Long id, ChauffeurRequestDto requestDto) {
         Chauffeur chauffeurExistant = chauffeurRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Chauffeur introuvable avec l'ID : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Chauffeur introuvable avec l'ID : " + id));
 
         // Vérifier l'unicité de l'email s'il change
         if (!chauffeurExistant.getEmail().equals(requestDto.getEmail())
@@ -128,7 +129,7 @@ public class ChauffeurService {
     @Transactional
     public void supprimerChauffeur(Long id) {
         if (!chauffeurRepository.existsById(id)) {
-            throw new RuntimeException("Chauffeur introuvable avec l'ID : " + id);
+            throw new ResourceNotFoundException("Chauffeur introuvable avec l'ID : " + id);
         }
         chauffeurRepository.deleteById(id);
     }
