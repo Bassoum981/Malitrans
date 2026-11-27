@@ -112,14 +112,14 @@ Livré avec un endpoint minimal d'interruption (`POST /api/trajets/{id}/interrom
 
 ### Phase 3 — Terrain hors ligne (R10)
 
-- [ ] **Enrôlement des appareils POS** : identifiant, clé publique Ed25519 générée sur l'appareil — **S**
-- [ ] **Numérotation hors ligne** des billets : `MLT-{codeAppareil}-{compteur}` (aucune collision possible) — **S**
-- [ ] **QR signé** : billets signés par la clé de l'appareil émetteur, abonnements signés par le serveur — **M**
-- [ ] **Synchronisation par lot** `POST /api/sync/ventes` et `/api/sync/validations`, **idempotente** (rejouable sans doublon) — **M**
-- [ ] Contrôle à la synchronisation : vente horodatée dans la fenêtre du trajet (avec tolérance), double usage, ventes orphelines — **M**
-- [ ] Données embarquées au démarrage du service : trajets du jour, clés publiques des appareils, abonnements suspendus — **S**
+- [x] **Enrôlement des appareils POS** : identifiant, clé publique Ed25519 générée sur l'appareil — **S**
+- [x] **Numérotation hors ligne** des billets : `MLT-{codeAppareil}-{compteur}` (aucune collision possible) — **S**
+- [x] **QR signé** : billets signés par la clé de l'appareil émetteur, abonnements signés par le serveur — **M**
+- [x] **Synchronisation par lot** `POST /api/sync/ventes` et `/api/sync/validations`, **idempotente** (rejouable sans doublon) — **M**
+- [x] Contrôle à la synchronisation : vente horodatée dans la fenêtre du trajet (avec tolérance), double usage, ventes orphelines — **M**
+- [x] Données embarquées au démarrage du service : trajets du jour, clés publiques des appareils, abonnements suspendus — **S**
 
-> Point à affiner : hors ligne, le POS du bus suivant ne sait pas toujours qu'un trajet est `INTERROMPU`. Règle proposée : accepter un billet de la **même ligne, même jour**, émis peu avant, et le **marquer pour audit** à la synchronisation.
+> **Règle hors ligne retenue** : le POS accepte en transfert un billet de la **même ligne, même jour**, émis sur un trajet antérieur **il y a moins de 90 min** (configurable), une seule fois. Le serveur contrôle a posteriori : trajet réellement interrompu, transfert unique, délai. Les écarts deviennent des **anomalies** auditables (rien n'est annulé, le passager a voyagé). Une vente signée est toujours enregistrée ; seules les données falsifiées sont rejetées.
 
 ### Phase 4 — Exploitation et administration
 
@@ -189,6 +189,7 @@ Phase 0 (enums, tests)
 - **Phase 1** : nouveaux endpoints `POST /api/billets/{id}/annuler`, `GET /api/billets/trajet/{id}`, `POST /api/trajets/{id}/interrompre`
 - **Phase 2** : le receveur doit ouvrir son service (`POST /api/services-receveur/ouvrir`) avant de vendre, sinon 400
 - **Phase 2** : nouveaux endpoints `/api/services-receveur` (en-cours, cloturer, versement, liste) et `/api/rapports` (recettes, ecarts)
+- **Phase 3** : `BilletResponseDto` expose `qrCode` (signé) et `horsLigne` ; nouveaux endpoints `/api/admin/appareils`, `/api/sync/*`, `GET /api/titres-transport/{code}/qr`, `GET /api/rapports/anomalies`
 
 ---
 
@@ -208,8 +209,8 @@ Phase 0 (enums, tests)
 | Hors ligne | Obligatoire dès le MVP (vente et vérification) |
 | Flyway | Reporté à la mise en production |
 | Versements | En fin de service du receveur |
+| Transfert hors ligne | Délai maximal de 90 min après l'émission du billet (configurable) ; contrôle a posteriori et anomalies |
 
 ### Restant à prendre
 
 1. **Périmètre du pilote** : nombre de lignes et de bus.
-2. **Tolérance hors ligne pour les transferts** : délai maximal entre l'émission du billet et sa présentation sur le bus suivant.

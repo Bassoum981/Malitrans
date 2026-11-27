@@ -53,6 +53,7 @@ tech.bassoum.malitrans/
     ├── billetterie/   # Billets ponctuels, titres de transport (abonnements), configurations d'abonnement
     ├── paiement/      # Paiements immuables, services des receveurs, versements
     ├── rapport/       # Recettes du jour, écarts de caisse (lecture seule, croise billetterie et paiement)
+    ├── terrain/       # Terminaux POS, synchronisation hors ligne, anomalies d'audit
     └── maintenance/   # Pannes, maintenances (modèles uniquement)
 ```
 
@@ -100,6 +101,14 @@ Référence complète : `roadmap.md` §2 (règles R1–R10). Points structurants
 - **`ServiceReceveur`** : `OUVERT → CLOTURE → VERSE` (`/api/services-receveur`). Un receveur ne vend que si son service est `OUVERT` (`ServiceReceveurService.exigerServiceOuvert`) ; un seul service ouvert, et pas de nouveau service tant que le précédent n'est pas versé. Le caissier/admin peut clôturer à sa place.
 - **`Versement`** (`@Immutable`, un par service) : `montantAttendu` calculé (paiements du service hors billets annulés), `montantRemis` saisi par le caissier, `ecart = remis - attendu`, commentaire obligatoire si écart ≠ 0. Après `VERSE`, les billets du service ne sont plus annulables.
 - **Rapports** (`/api/rapports`) : `recettes?date=` (CAISSIER/ADMIN, par agent et par ligne, billets annulés), `ecarts?du=&au=` (ADMIN).
+
+### Terrain hors ligne (domaine `terrain`, règle R10)
+
+- **QR signés Ed25519**, format `MT1|…|{signataire}.{signature}` défini dans `QrCodeService` (billet `B`, abonnement `A`, dates en secondes epoch). `SRV` = serveur (`SignatureService`, clés `malitrans.qr.*` dans `application.properties`) ; sinon code de l'`Appareil` émetteur, vérifié avec sa clé publique. Billet en ligne et abonnement (`GET /api/titres-transport/{code}/qr`, validité `malitrans.qr.validite-abonnement-heures`) sont signés par le serveur.
+- **`Appareil`** : enrôlé par l'admin (`/api/admin/appareils`) avec sa clé publique ; révocable. Billets hors ligne numérotés `MLT-{code}-{compteur}`, `dernierCompteur` renvoyé pour reprise de numérotation.
+- **Synchronisation** (`/api/sync/ventes`, `/api/sync/validations`, rôle CONTROLEUR) : **idempotente** (vente = numéro de billet ; validation = `{codeAppareil}:{idLocal}` dans `Validation.idExterne`). Une vente signée est **toujours enregistrée** (espèces encaissées) ; seules les données invalides/falsifiées sont `REJETE`. Les irrégularités créent des **`Anomalie`** (`TypeAnomalie`) attribuées à l'agent, consultables via `GET /api/rapports/anomalies`.
+- Transfert hors ligne d'un billet pas encore synchronisé : `Validation` sans billet + anomalie `BILLET_INCONNU`, **résolue automatiquement** quand la vente arrive (rattachement par `referenceExterne`, puis contrôle du transfert rejoué). Délai max : `malitrans.billetterie.delai-transfert-hors-ligne-minutes` (90).
+- **Données embarquées** (`GET /api/sync/donnees-embarquees?appareilCode=`) : trajets du jour, clés publiques serveur et appareils, délais, abonnements suspendus.
 
 ### Gestion des erreurs
 

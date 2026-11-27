@@ -59,6 +59,21 @@ public class Billet {
     @JoinColumn(name = "annule_par_id")
     private Utilisateur annulePar;
 
+    // QR signé (serveur pour une vente en ligne, appareil POS pour une vente hors ligne)
+    @Column(name = "qr_code", length = 512)
+    private String qrCode;
+
+    // Vente hors ligne : code de l'appareil émetteur et date de synchronisation (R10)
+    @Builder.Default
+    @Column(name = "hors_ligne")
+    private Boolean horsLigne = false;
+
+    @Column(name = "appareil_code", length = 16)
+    private String appareilCode;
+
+    @Column(name = "synchronise_le")
+    private LocalDateTime synchroniseLe;
+
     // La transaction financière associée
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "paiement_id", unique = true)

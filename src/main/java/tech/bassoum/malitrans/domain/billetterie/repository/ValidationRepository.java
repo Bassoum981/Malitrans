@@ -23,4 +23,10 @@ public interface ValidationRepository extends JpaRepository<Validation, Long> {
             GROUP BY v.affectation.id
             """)
     List<Object[]> compterParAffectation(@Param("affectationIds") List<Long> affectationIds);
+
+    boolean existsByIdExterne(String idExterne);
+
+    boolean existsByBilletIdAndTypeAndIdNot(Long billetId, TypeValidation type, Long id);
+
+    List<Validation> findByReferenceExterneAndBilletIsNull(String referenceExterne);
 }

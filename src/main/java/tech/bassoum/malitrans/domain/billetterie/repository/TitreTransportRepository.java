@@ -26,4 +26,6 @@ public interface TitreTransportRepository extends JpaRepository<TitreTransport, 
             StatutTitreTransport statut,
             LocalDateTime maintenant
     );
+
+    List<TitreTransport> findByStatut(StatutTitreTransport statut);
 }

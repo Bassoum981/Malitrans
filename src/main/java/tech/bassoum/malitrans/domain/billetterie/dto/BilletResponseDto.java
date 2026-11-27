@@ -24,5 +24,7 @@ public record BilletResponseDto(
         String busImmatriculation,
         Long vendeurId,
         String motifAnnulation,
-        LocalDateTime dateAnnulation
+        LocalDateTime dateAnnulation,
+        String qrCode,
+        boolean horsLigne
 ) {}

@@ -53,6 +53,7 @@ public class BilletService {
     private final PaiementRepository paiementRepository;
     private final HoraireTrajetService horaireTrajetService;
     private final ServiceReceveurService serviceReceveurService;
+    private final QrCodeService qrCodeService;
 
     @Transactional
     public BilletResponseDto vendreABord(AchatBilletRequestDto request, Utilisateur vendeur) {
@@ -95,6 +96,7 @@ public class BilletService {
                 .vendeur(vendeur)
                 .paiement(paiement)
                 .build();
+        billet.setQrCode(qrCodeService.qrBilletServeur(billet));
 
         return mapToResponse(billetRepository.save(billet));
     }
@@ -234,7 +236,9 @@ public class BilletService {
                 a.getVehicule() != null ? a.getVehicule().getImmatriculation() : null,
                 b.getVendeur() != null ? b.getVendeur().getId() : null,
                 b.getMotifAnnulation(),
-                b.getDateAnnulation()
+                b.getDateAnnulation(),
+                b.getQrCode(),
+                Boolean.TRUE.equals(b.getHorsLigne())
         );
     }
 }

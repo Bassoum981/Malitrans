@@ -4,11 +4,8 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -46,23 +43,14 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @SpringBootTest(properties = {"spring.jpa.show-sql=false"})
 @AutoConfigureMockMvc
-@Import({TestcontainersConfig.class, AbstractIntegrationTest.HorlogeTestConfig.class})
+@Import({TestcontainersConfig.class, HorlogeTestConfig.class})
 @Transactional
 public abstract class AbstractIntegrationTest {
 
     /** Jour de référence de tous les scénarios : les trajets de test sont planifiés ce jour-là. */
-    protected static final LocalDate JOUR = LocalDate.of(2030, 1, 15);
+    public static final LocalDate JOUR = LocalDate.of(2030, 1, 15);
 
     private static final AtomicInteger SEQUENCE = new AtomicInteger();
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class HorlogeTestConfig {
-        @Bean
-        @Primary
-        HorlogeTest horlogeTest() {
-            return new HorlogeTest(JOUR.atTime(10, 0));
-        }
-    }
 
     @Autowired protected MockMvc mockMvc;
     @Autowired protected HorlogeTest horloge;

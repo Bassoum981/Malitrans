@@ -10,6 +10,7 @@ import tech.bassoum.malitrans.domain.utilisateur.enums.RoleUtilisateur;
 import tech.bassoum.malitrans.domain.utilisateur.model.Utilisateur;
 import tech.bassoum.malitrans.shared.security.AccesService;
 import tech.bassoum.malitrans.domain.billetterie.dto.SouscriptionTitreRequestDto;
+import tech.bassoum.malitrans.domain.billetterie.dto.QrAbonnementResponseDto;
 import tech.bassoum.malitrans.domain.billetterie.dto.TitreTransportResponseDto;
 import tech.bassoum.malitrans.domain.billetterie.service.TitreTransportService;
 
@@ -35,6 +36,15 @@ public class TitreTransportApi {
                                                                        @AuthenticationPrincipal Utilisateur courant) {
         accesService.verifierPassagerOuRole(passagerId, courant, RoleUtilisateur.ROLE_ADMIN, RoleUtilisateur.ROLE_CAISSIER);
         return ResponseEntity.ok(titreTransportService.getTitresByPassager(passagerId));
+    }
+
+    // QR signé de l'abonnement (passager titulaire, caissier ou admin)
+    @GetMapping("/{codeTitre}/qr")
+    public ResponseEntity<QrAbonnementResponseDto> qr(@PathVariable String codeTitre,
+                                                      @AuthenticationPrincipal Utilisateur courant) {
+        QrAbonnementResponseDto qr = titreTransportService.genererQr(codeTitre);
+        accesService.verifierPassagerOuRole(qr.passagerId(), courant, RoleUtilisateur.ROLE_ADMIN, RoleUtilisateur.ROLE_CAISSIER);
+        return ResponseEntity.ok(qr);
     }
 
     @GetMapping

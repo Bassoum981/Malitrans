@@ -50,6 +50,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/auth/passagers").hasRole("ADMIN")
                         .requestMatchers("/api/auth/passagers/**").authenticated()
 
+                        // --- Terminaux POS (R10) ---
+                        .requestMatchers("/api/admin/appareils/**").hasRole("ADMIN")
+                        .requestMatchers("/api/sync/**").hasRole("CONTROLEUR")
+
                         // --- Administration RH ---
                         .requestMatchers("/api/admin/employes/**").hasRole("ADMIN")
 
@@ -79,6 +83,7 @@ public class SecurityConfig {
                         // R9 : abonnement vendu en agence par le caissier
                         .requestMatchers(HttpMethod.POST, "/api/titres-transport/souscrire").hasAnyRole("CAISSIER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/titres-transport").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/titres-transport/*/qr").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/configurations-abonnement/**").authenticated()
                         .requestMatchers("/api/configurations-abonnement/**").hasRole("ADMIN")
 

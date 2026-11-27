@@ -21,7 +21,8 @@ import java.time.LocalDateTime;
 @Table(name = "validations", indexes = {
         @Index(name = "idx_validation_affectation", columnList = "affectation_id"),
         @Index(name = "idx_validation_billet", columnList = "billet_id"),
-        @Index(name = "idx_validation_titre", columnList = "titre_transport_id")
+        @Index(name = "idx_validation_titre", columnList = "titre_transport_id"),
+        @Index(name = "idx_validation_reference", columnList = "reference_externe")
 })
 public class Validation {
 
@@ -50,6 +51,22 @@ public class Validation {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "billet_id")
     private Billet billet;
+
+    // Montée enregistrée hors ligne puis synchronisée (R10)
+    @Builder.Default
+    @Column(name = "hors_ligne")
+    private Boolean horsLigne = false;
+
+    @Column(name = "appareil_code", length = 16)
+    private String appareilCode;
+
+    // Clé d'idempotence de la synchronisation : {codeAppareil}:{idLocal}
+    @Column(name = "id_externe", unique = true, length = 100)
+    private String idExterne;
+
+    // Numéro de billet ou code d'abonnement scanné (permet de rattacher un billet synchronisé plus tard)
+    @Column(name = "reference_externe", length = 64)
+    private String referenceExterne;
 
     // Renseigné pour une MONTEE_ABONNE
     @ManyToOne(fetch = FetchType.LAZY)

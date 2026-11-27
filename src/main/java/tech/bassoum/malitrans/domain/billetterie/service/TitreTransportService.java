@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tech.bassoum.malitrans.domain.billetterie.dto.SouscriptionTitreRequestDto;
+import tech.bassoum.malitrans.domain.billetterie.dto.QrAbonnementResponseDto;
 import tech.bassoum.malitrans.domain.billetterie.dto.TitreTransportResponseDto;
 import tech.bassoum.malitrans.domain.billetterie.enums.StatutTitreTransport;
 import tech.bassoum.malitrans.domain.billetterie.model.ConfigurationAbonnement;
@@ -44,6 +45,7 @@ public class TitreTransportService {
     private final AffectationRepository affectationRepository;
     private final ValidationRepository validationRepository;
     private final HoraireTrajetService horaireTrajetService;
+    private final QrCodeService qrCodeService;
 
     @Transactional
     public TitreTransportResponseDto souscrireOuRenouveler(SouscriptionTitreRequestDto request, Utilisateur caissier) {
@@ -136,6 +138,22 @@ public class TitreTransportService {
                 .build());
 
         return mapToResponse(titre);
+    }
+
+    /** QR signé de l'abonnement, à validité courte. */
+    @Transactional(readOnly = true)
+    public QrAbonnementResponseDto genererQr(String codeTitre) {
+        TitreTransport titre = titreRepository.findByCodeTitre(codeTitre)
+                .orElseThrow(() -> new ResourceNotFoundException("Titre de transport introuvable : " + codeTitre));
+        if (titre.getStatut() == StatutTitreTransport.SUSPENDU) {
+            throw new BusinessException("Titre de transport suspendu.");
+        }
+        if (LocalDateTime.now(clock).isAfter(titre.getDateFin())) {
+            throw new BusinessException("Titre de transport expiré le " + titre.getDateFin());
+        }
+        String qr = qrCodeService.qrAbonnement(titre);
+        return new QrAbonnementResponseDto(titre.getCodeTitre(), titre.getPassager().getId(), qr,
+                qrCodeService.decoder(qr).expire());
     }
 
     @Transactional(readOnly = true)
