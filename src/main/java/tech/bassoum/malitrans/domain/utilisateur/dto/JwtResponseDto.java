@@ -13,6 +13,7 @@ import tech.bassoum.malitrans.domain.utilisateur.enums.StatutUtilisateur;
 @AllArgsConstructor
 public class JwtResponseDto {
     private Long id;
+    @Builder.Default
     private String type = "Bearer";
     private String email;
     private String nomComplet;

@@ -19,7 +19,8 @@ class SecuriteIntegrationTest extends AbstractIntegrationTest {
                 """;
         post("/api/auth/passagers/inscription", json, null)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.email").value("nouveau@test.ml"));
+                .andExpect(jsonPath("$.email").value("nouveau@test.ml"))
+                .andExpect(jsonPath("$.role").value("ROLE_PASSAGER"));
     }
 
     @Test
@@ -32,7 +33,9 @@ class SecuriteIntegrationTest extends AbstractIntegrationTest {
         post("/api/auth/connexion", """
                 {"email":"%s","motDePasse":"Secret123!"}""".formatted(p.getEmail()), null)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").isNotEmpty());
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.type").value("Bearer"))
+                .andExpect(jsonPath("$.role").value("ROLE_PASSAGER"));
     }
 
     @Test

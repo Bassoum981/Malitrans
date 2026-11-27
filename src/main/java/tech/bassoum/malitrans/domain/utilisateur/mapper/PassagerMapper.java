@@ -23,6 +23,7 @@ public class PassagerMapper {
                 .telephone(passager.getTelephone())
                 .adresse(passager.getAdresse())
                 .statut(passager.getStatut())
+                .role(passager.getRole())
                 .build();
     }
 

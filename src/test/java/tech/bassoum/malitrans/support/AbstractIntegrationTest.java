@@ -43,7 +43,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @SpringBootTest(properties = {"spring.jpa.show-sql=false"})
 @AutoConfigureMockMvc
-@Import({TestcontainersConfig.class, HorlogeTestConfig.class})
+@Import({TestcontainersConfig.class, HorlogeTestConfig.class, RegistreApiConfig.class})
 @Transactional
 public abstract class AbstractIntegrationTest {
 

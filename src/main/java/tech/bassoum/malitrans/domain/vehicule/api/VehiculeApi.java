@@ -9,6 +9,7 @@ import tech.bassoum.malitrans.domain.vehicule.model.Vehicule;
 import tech.bassoum.malitrans.domain.vehicule.dto.EtatVehiculeRequestDto;
 import tech.bassoum.malitrans.domain.vehicule.dto.VehiculeRequestDto;
 import tech.bassoum.malitrans.domain.vehicule.service.VehiculeService;
+import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 
 import java.util.List;
 
@@ -28,7 +29,7 @@ public class VehiculeApi {
     public ResponseEntity<Vehicule> getVehiculeById(@PathVariable Long id) {
         return vehiculeService.findById(id)
                 .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+                .orElseThrow(() -> new ResourceNotFoundException("Véhicule introuvable avec l'ID : " + id));
     }
 
     @PostMapping
@@ -51,7 +52,7 @@ public class VehiculeApi {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteVehicule(@PathVariable Long id) {
         if (vehiculeService.findById(id).isEmpty()) {
-            return ResponseEntity.notFound().build();
+            throw new ResourceNotFoundException("Véhicule introuvable avec l'ID : " + id);
         }
         vehiculeService.delete(id);
         return ResponseEntity.noContent().build();

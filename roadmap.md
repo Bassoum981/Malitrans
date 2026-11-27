@@ -189,6 +189,8 @@ Phase 0 (enums, tests)
 - **Phase 1** : nouveaux endpoints `POST /api/billets/{id}/annuler`, `GET /api/billets/trajet/{id}`, `POST /api/trajets/{id}/interrompre`
 - **Phase 2** : le receveur doit ouvrir son service (`POST /api/services-receveur/ouvrir`) avant de vendre, sinon 400
 - **Phase 2** : nouveaux endpoints `/api/services-receveur` (en-cours, cloturer, versement, liste) et `/api/rapports` (recettes, ecarts)
+- **Documentation** : guide d'intégration complet dans `docs/API.md` ; Swagger UI réparé (`/swagger-ui.html`)
+- **Corrections** : `POST /api/auth/connexion` renvoie désormais `"type": "Bearer"` ; les réponses passager renseignent `role` ; `GET`/`DELETE /api/admin/vehicules/{id}` renvoient une erreur JSON standard en 404
 - **Phase 5** : nouveaux endpoints `GET /api/rapports/tableau-de-bord` et `GET /api/rapports/exports/{ventes|versements|validations}.csv` (à afficher / proposer en téléchargement dans le back-office)
 - **Phase 4** : réponses **paginées** (`{contenu, page, taille, totalElements, totalPages}`) pour `GET /api/admin/affectations`, `GET /api/auth/passagers`, `GET /api/titres-transport`
 - **Phase 4** : nouveaux endpoints `/api/chauffeur/trajets`, `/api/trajets/{id}/demarrer|terminer`, `PUT /api/admin/affectations/{id}`, `/a-reaffecter`, `PUT`/`PATCH` véhicules, `/api/lignes`, arrêts, suspensions

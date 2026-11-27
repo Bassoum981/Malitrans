@@ -29,7 +29,9 @@ Toute modification de contrat (DTO, route, statut HTTP) impacte ces clients : la
 - **Tests** : tests d'intégration sur un MySQL éphémère **Testcontainers** (Docker requis, pas besoin du MySQL local). Classes `*IntegrationTest` héritant de `support/AbstractIntegrationTest` (contexte complet + MockMvc, rollback par test, helpers `creerControleur()`, `creerTrajet(...)`, `post(url, json, utilisateur)`…).
 - **Heure** : les services métier utilisent le bean `Clock` (`HorlogeConfig`), jamais `LocalDateTime.now()` sans argument. En test, l'horloge est figée au `JOUR` de référence (15/01/2030, 10:00) et réglable via `maintenant(h, m)`.
 - Après suppression d'une classe, faire `./mvnw clean ...` : un `.class` résiduel dans `target/` fait échouer le démarrage du contexte.
-- Swagger UI : `http://localhost:8080/swagger-ui.html` (OpenAPI : `/v3/api-docs`).
+- **Guide d'intégration frontend : `docs/API.md`** (parcours par application, référence des 96 endpoints, formats, erreurs, QR MT1, protocole hors ligne). À mettre à jour à chaque ajout ou modification d'endpoint.
+- Swagger UI : `http://localhost:8080/swagger-ui.html` (OpenAPI : `/v3/api-docs`, schéma bearer JWT dans `OpenApiConfig`). springdoc **3.x** obligatoire avec Spring Boot 4 (la 2.x plante à l'exécution).
+- `./mvnw test` génère `target/api-couverture.md` (endpoints déclarés vs appelés par les tests, via `support/RegistreApi`) et `target/api-exemples.md` (requêtes/réponses réelles). Objectif : 100 % de couverture des endpoints.
 - Schéma géré par `spring.jpa.hibernate.ddl-auto=update` : pas de Flyway/Liquibase, les entités JPA *sont* le schéma. Diagramme de référence : `StrucutureDB.png`.
 - Au démarrage, `AdminInitializer` crée l'admin par défaut `admin@malitrans.ml` s'il n'existe pas (compte de dev local, voulu).
 - Projet en développement, pas en prod : la configuration locale (identifiants MySQL, secret JWT) vit volontairement dans `application.properties`. Ne pas imposer de variables d'environnement ni signaler ces valeurs comme des problèmes.
