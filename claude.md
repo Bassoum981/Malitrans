@@ -62,7 +62,8 @@ Chaque domaine suit `api/` (contrôleurs `XxxApi`) → `service/` (`@Transaction
 ### Sécurité
 
 - JWT stateless : `POST /api/auth/login` → `JwtResponseDto` ; filtre `JwtAuthenticationFilter` avant `UsernamePasswordAuthenticationFilter`. Secret et durée définis dans `application.properties` (`application.security.jwt.secret-key` / `application.security.jwt.expiration`), injectés par `@Value` sans valeur par défaut.
-- Routes publiques : `/api/auth/**` (y compris l'inscription `/api/auth/passagers`) et Swagger. Tout le reste exige un token.
+- **Matrice d'accès par route centralisée dans `SecurityConfig`** (publiques : `POST /api/auth/connexion`, `POST /api/auth/passagers/inscription`, Swagger). Toute nouvelle route doit y être ajoutée ; sinon elle tombe sur `anyRequest().authenticated()`.
+- Appartenance des données (un passager n'accède qu'à ses billets, titres et compte ; un passager achète toujours pour lui-même) : `shared/security/AccesService`, appelé dans les contrôleurs avec `@AuthenticationPrincipal Utilisateur courant`.
 - `@EnableMethodSecurity` est actif : contrôle d'accès par `@PreAuthorize("hasRole('XXX')")` sur les endpoints (aujourd'hui seul `EmployeAdminApi` est protégé par rôle ; les autres APIs exigent seulement un token).
 - `Utilisateur.getAuthorities()` ajoute le préfixe `ROLE_` s'il manque : `RESPONSABLE_FLOTTE` et `AGENT_EXPLOITATION` sont stockés sans préfixe (colonne MySQL `ENUM`, valeur exposée telle quelle dans `JwtResponseDto.role`) mais deviennent `ROLE_RESPONSABLE_FLOTTE` / `ROLE_AGENT_EXPLOITATION` côté Spring Security. Ne pas renommer les valeurs de l'enum (casse les données existantes et les clients).
 

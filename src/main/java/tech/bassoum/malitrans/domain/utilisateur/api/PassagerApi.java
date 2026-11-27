@@ -5,6 +5,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import tech.bassoum.malitrans.domain.utilisateur.enums.RoleUtilisateur;
+import tech.bassoum.malitrans.domain.utilisateur.model.Utilisateur;
+import tech.bassoum.malitrans.shared.security.AccesService;
 import tech.bassoum.malitrans.domain.utilisateur.dto.PassagerRequestDto;
 import tech.bassoum.malitrans.domain.utilisateur.dto.PassagerResponseDto;
 import tech.bassoum.malitrans.domain.utilisateur.service.PassagerService;
@@ -17,6 +21,7 @@ import java.util.List;
 public class PassagerApi {
 
     private final PassagerService passagerService;
+    private final AccesService accesService;
 
     @PostMapping("/inscription")
     public ResponseEntity<PassagerResponseDto> inscrire(@Valid @RequestBody PassagerRequestDto requestDto) {
@@ -30,17 +35,22 @@ public class PassagerApi {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<PassagerResponseDto> obtenirPassagerParId(@PathVariable Long id) {
+    public ResponseEntity<PassagerResponseDto> obtenirPassagerParId(@PathVariable Long id,
+                                                                    @AuthenticationPrincipal Utilisateur courant) {
+        accesService.verifierPassagerOuRole(id, courant, RoleUtilisateur.ROLE_ADMIN);
         return ResponseEntity.ok(passagerService.recupererPassagerParId(id));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<PassagerResponseDto> modifierPassager(@PathVariable Long id, @Valid @RequestBody PassagerRequestDto requestDto) {
+    public ResponseEntity<PassagerResponseDto> modifierPassager(@PathVariable Long id, @Valid @RequestBody PassagerRequestDto requestDto,
+                                                                @AuthenticationPrincipal Utilisateur courant) {
+        accesService.verifierPassagerOuRole(id, courant, RoleUtilisateur.ROLE_ADMIN);
         return ResponseEntity.ok(passagerService.modifierPassager(id, requestDto));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> supprimerPassager(@PathVariable Long id) {
+    public ResponseEntity<Void> supprimerPassager(@PathVariable Long id, @AuthenticationPrincipal Utilisateur courant) {
+        accesService.verifierPassagerOuRole(id, courant, RoleUtilisateur.ROLE_ADMIN);
         passagerService.supprimerPassager(id);
         return ResponseEntity.noContent().build();
     }

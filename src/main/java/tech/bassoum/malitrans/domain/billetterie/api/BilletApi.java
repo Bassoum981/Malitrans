@@ -5,6 +5,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import tech.bassoum.malitrans.domain.utilisateur.enums.RoleUtilisateur;
+import tech.bassoum.malitrans.domain.utilisateur.model.Utilisateur;
+import tech.bassoum.malitrans.shared.security.AccesService;
 import tech.bassoum.malitrans.domain.billetterie.dto.AchatBilletRequestDto;
 import tech.bassoum.malitrans.domain.billetterie.dto.BilletResponseDto;
 import tech.bassoum.malitrans.domain.billetterie.service.BilletService;
@@ -17,14 +21,21 @@ import java.util.List;
 public class BilletApi {
 
     private final BilletService billetService;
+    private final AccesService accesService;
 
     @PostMapping("/acheter")
-    public ResponseEntity<BilletResponseDto> acheterBillet(@Valid @RequestBody AchatBilletRequestDto request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(billetService.acheterBillet(request));
+    public ResponseEntity<BilletResponseDto> acheterBillet(@Valid @RequestBody AchatBilletRequestDto request,
+                                                           @AuthenticationPrincipal Utilisateur courant) {
+        Long passagerId = accesService.resoudrePassagerAcheteur(request.passagerId(), courant);
+        AchatBilletRequestDto achat = new AchatBilletRequestDto(
+                passagerId, request.affectationId(), request.modePaiement(), request.referencePaiement());
+        return ResponseEntity.status(HttpStatus.CREATED).body(billetService.acheterBillet(achat));
     }
 
     @GetMapping("/passager/{passagerId}")
-    public ResponseEntity<List<BilletResponseDto>> getBilletsByPassager(@PathVariable Long passagerId) {
+    public ResponseEntity<List<BilletResponseDto>> getBilletsByPassager(@PathVariable Long passagerId,
+                                                                        @AuthenticationPrincipal Utilisateur courant) {
+        accesService.verifierPassagerOuRole(passagerId, courant, RoleUtilisateur.ROLE_ADMIN, RoleUtilisateur.ROLE_CAISSIER);
         return ResponseEntity.ok(billetService.getBilletsByPassager(passagerId));
     }
 
