@@ -6,6 +6,7 @@ import tech.bassoum.malitrans.domain.billetterie.enums.StatutBillet;
 import tech.bassoum.malitrans.domain.exploitation.model.Affectation;
 import tech.bassoum.malitrans.domain.paiement.model.Paiement;
 import tech.bassoum.malitrans.domain.utilisateur.model.Passager;
+import tech.bassoum.malitrans.domain.utilisateur.model.Utilisateur;
 
 import java.time.LocalDateTime;
 
@@ -41,6 +42,22 @@ public class Billet {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "affectation_id", nullable = false)
     private Affectation affectation;
+
+    // Agent (receveur) qui a vendu le billet à bord
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "vendeur_id")
+    private Utilisateur vendeur;
+
+    // Annulation par contre-écriture (R7) : le billet n'est jamais supprimé
+    @Column(name = "motif_annulation")
+    private String motifAnnulation;
+
+    @Column(name = "date_annulation")
+    private LocalDateTime dateAnnulation;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "annule_par_id")
+    private Utilisateur annulePar;
 
     // La transaction financière associée
     @OneToOne(fetch = FetchType.LAZY)

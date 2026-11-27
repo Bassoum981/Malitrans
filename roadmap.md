@@ -90,17 +90,17 @@ Légende taille : **S** ≈ 1–2 j · **M** ≈ 3–5 j · **L** ≈ 1–2 sema
 
 ### Phase 1 — Billetterie « vente à bord » (refonte)
 
-- [ ] Statut de trajet enum `PLANIFIE → EN_COURS → TERMINE` + `INTERROMPU` (R3, R4) — **S**
-- [ ] Vente de billet **réservée au contrôleur**, uniquement pendant le trajet (R1, R2) — **S**
-- [ ] Billet émis directement `VALIDE` ; suppression de `RESERVE` et `UTILISE` — **S**
-- [ ] **Capacité en indicateur** : suppression du blocage de vente, taux de remplissage et alerte de surcharge (R5) — **S**
-- [ ] Scan d'un billet = **vérification non consommante** (appartient au trajet, trajet en cours) — **S**
-- [ ] **Transfert après panne** : billet d'un trajet `INTERROMPU` accepté une fois sur le trajet suivant de la même ligne (R4) — **M**
-- [ ] Entité **`Validation`** : montées d'abonnés et transferts de billets — **M**
-- [ ] Souscription d'abonnement **réservée au caissier** (R9) ; retrait du droit d'achat pour le rôle passager — **S**
-- [ ] Annulation d'un billet par contre-écriture avec motif (R7) — **S**
+- [x] Statut de trajet enum `PLANIFIE → EN_COURS → TERMINE` + `INTERROMPU` (R3, R4) — **S**
+- [x] Vente de billet **réservée au contrôleur**, uniquement pendant le trajet (R1, R2) — **S**
+- [x] Billet émis directement `VALIDE` ; suppression de `RESERVE` et `UTILISE` — **S**
+- [x] **Capacité en indicateur** : suppression du blocage de vente, taux de remplissage et alerte de surcharge (R5) — **S**
+- [x] Scan d'un billet = **vérification non consommante** (appartient au trajet, trajet en cours) — **S**
+- [x] **Transfert après panne** : billet d'un trajet `INTERROMPU` accepté une fois sur le trajet suivant de la même ligne (R4) — **M**
+- [x] Entité **`Validation`** : montées d'abonnés et transferts de billets — **M**
+- [x] Souscription d'abonnement **réservée au caissier** (R9) ; retrait du droit d'achat pour le rôle passager — **S**
+- [x] Annulation d'un billet par contre-écriture avec motif (R7) — **S**
 
-**À revoir dans le code déjà livré** : blocage de capacité à l'achat, passage `VALIDE → UTILISE` au scan, achat autorisé avant le départ, achat/souscription ouverts au rôle passager.
+Livré avec un endpoint minimal d'interruption (`POST /api/trajets/{id}/interrompre`), prérequis du transfert. Le passage `PLANIFIE → EN_COURS → TERMINE` (démarrer / terminer) reste à faire en phase 4 ; la fenêtre de montée s'appuie pour l'instant sur les horaires.
 
 ### Phase 2 — Cash traçable
 
@@ -182,6 +182,11 @@ Phase 0 (enums, tests)
 - Routes `GET/PUT/DELETE /api/auth/passagers/{id}` désormais protégées par token
 - Scan billet : `POST /api/billets/controler/{numeroBillet}?affectationId=` — paramètre **obligatoire**
 - Nouvelle route `GET /api/trajets` pour les apps (à utiliser à la place de `/api/admin/affectations`)
+- **Phase 1** : `POST /api/billets/acheter` réservé au rôle CONTROLEUR, corps réduit à `{passagerId?, affectationId}` (espèces implicites)
+- **Phase 1** : scan billet renvoie `ControleBilletResponseDto` `{transfert, message, billet}` et ne consomme plus le billet
+- **Phase 1** : scan abonnement exige `?affectationId=` ; souscription réservée CAISSIER/ADMIN, corps réduit à `{passagerId}`
+- **Phase 1** : statut de trajet en enum (`PLANIFIE`, `EN_COURS`, `TERMINE`, `INTERROMPU`), champ `statut` retiré de la création
+- **Phase 1** : nouveaux endpoints `POST /api/billets/{id}/annuler`, `GET /api/billets/trajet/{id}`, `POST /api/trajets/{id}/interrompre`
 
 ---
 

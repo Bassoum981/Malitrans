@@ -2,6 +2,13 @@ package tech.bassoum.malitrans.domain.billetterie.service;
 
 import tech.bassoum.malitrans.shared.exception.BusinessException;
 import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
+import tech.bassoum.malitrans.domain.billetterie.enums.TypeValidation;
+import tech.bassoum.malitrans.domain.billetterie.model.Validation;
+import tech.bassoum.malitrans.domain.billetterie.repository.ValidationRepository;
+import tech.bassoum.malitrans.domain.exploitation.model.Affectation;
+import tech.bassoum.malitrans.domain.exploitation.repository.AffectationRepository;
+import tech.bassoum.malitrans.domain.exploitation.service.HoraireTrajetService;
+import tech.bassoum.malitrans.domain.utilisateur.model.Utilisateur;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +37,9 @@ public class TitreTransportService {
     private final PassagerRepository passagerRepository;
     private final PaiementRepository paiementRepository;
     private final ConfigurationAbonnementService configurationService;
+    private final AffectationRepository affectationRepository;
+    private final ValidationRepository validationRepository;
+    private final HoraireTrajetService horaireTrajetService;
 
     @Transactional
     public TitreTransportResponseDto souscrireOuRenouveler(SouscriptionTitreRequestDto request) {
@@ -51,14 +61,12 @@ public class TitreTransportService {
 
         LocalDateTime dateFin = dateDebut.plusDays(config.getDureeJours());
 
-        String refPaiement = (request.referencePaiement() != null && !request.referencePaiement().isBlank())
-                ? request.referencePaiement()
-                : "PAY-PASS-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String refPaiement = "PAY-PASS-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
 
         Paiement paiement = Paiement.builder()
                 .montant(config.getPrix())
                 .date(maintenant)
-                .modePaiement(request.modePaiement())
+                .modePaiement(BilletService.MODE_PAIEMENT_ESPECES)
                 .reference(refPaiement)
                 .statut("Réussi")
                 .typePaiement(TypePaiement.TITRE_TRANSPORT)
@@ -81,10 +89,14 @@ public class TitreTransportService {
     }
 
     /**
-     * Contrôle d'un titre de transport : vérifie la validité sans le consommer.
+     * Scan d'un abonnement à la montée : vérifie sa validité (sans le consommer) et enregistre la montée
+     * sur le trajet du receveur. Un même abonnement ne peut monter qu'une fois par trajet (anti-partage).
      */
-    @Transactional
-    public TitreTransportResponseDto verifierTitre(String codeTitre) {
+    @Transactional(noRollbackFor = BusinessException.class) // conserve le passage à EXPIRE malgré le refus
+    public TitreTransportResponseDto verifierTitre(String codeTitre, Long affectationIdControle, Utilisateur agent) {
+        Affectation trajet = affectationRepository.findById(affectationIdControle)
+                .orElseThrow(() -> new ResourceNotFoundException("Trajet introuvable avec l'ID : " + affectationIdControle));
+
         TitreTransport titre = titreRepository.findByCodeTitre(codeTitre)
                 .orElseThrow(() -> new ResourceNotFoundException("Titre de transport introuvable : " + codeTitre));
 
@@ -99,6 +111,24 @@ public class TitreTransportService {
             titreRepository.save(titre);
             throw new BusinessException("Titre de transport expiré le " + titre.getDateFin());
         }
+
+        if (maintenant.isBefore(titre.getDateDebut())) {
+            throw new BusinessException("Cet abonnement n'est valable qu'à partir du " + titre.getDateDebut() + ".");
+        }
+
+        horaireTrajetService.verifierMonteeOuverte(trajet);
+
+        if (validationRepository.existsByTitreTransportIdAndAffectationId(titre.getId(), trajet.getId())) {
+            throw new BusinessException("Cet abonnement a déjà été présenté sur ce trajet.");
+        }
+
+        validationRepository.save(Validation.builder()
+                .type(TypeValidation.MONTEE_ABONNE)
+                .dateValidation(maintenant)
+                .affectation(trajet)
+                .agent(agent)
+                .titreTransport(titre)
+                .build());
 
         return mapToResponse(titre);
     }

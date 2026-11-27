@@ -27,18 +27,4 @@ public class AccesService {
         }
         throw new AccessDeniedException("Accès refusé à cette ressource.");
     }
-
-    /**
-     * Détermine le passager d'un achat : un passager connecté achète toujours pour lui-même ;
-     * un agent (caissier, contrôleur, admin) peut indiquer un passager ou aucun (billet anonyme).
-     */
-    public Long resoudrePassagerAcheteur(Long passagerIdDemande, Utilisateur courant) {
-        if (courant.getRole() != RoleUtilisateur.ROLE_PASSAGER) {
-            return passagerIdDemande;
-        }
-        if (passagerIdDemande != null && !passagerIdDemande.equals(courant.getId())) {
-            throw new AccessDeniedException("Un passager ne peut acheter que pour son propre compte.");
-        }
-        return courant.getId();
-    }
 }

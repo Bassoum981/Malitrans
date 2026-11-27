@@ -1,16 +1,14 @@
 package tech.bassoum.malitrans.domain.billetterie.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
+/**
+ * Vente d'un billet à bord par le receveur (paiement en espèces, règle R6).
+ */
 public record AchatBilletRequestDto(
-        Long passagerId, // Optionnel : null pour un achat ponctuel sans compte passager
+        // Optionnel : rattache le billet au compte du passager s'il en a un
+        Long passagerId,
 
-        @NotNull(message = "L'affectation est obligatoire")
-        Long affectationId,
-
-        @NotBlank(message = "Le mode de paiement est obligatoire")
-        String modePaiement,
-
-        String referencePaiement
+        @NotNull(message = "Le trajet est obligatoire")
+        Long affectationId
 ) {}

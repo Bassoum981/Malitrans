@@ -63,16 +63,21 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/lignes/**", "/api/admin/affectations/**")
                                 .hasAnyRole("ADMIN", "AGENT_EXPLOITATION")
 
-                        // --- Recherche de trajets (apps usager, guichet, contrôleur) ---
+                        // --- Trajets : recherche (apps) et interruption pour panne (R4) ---
                         .requestMatchers(HttpMethod.GET, "/api/trajets/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/trajets/*/interrompre")
+                                .hasAnyRole("CONTROLEUR", "CHAUFFEUR", "AGENT_EXPLOITATION", "ADMIN")
 
                         // --- Billetterie ---
                         .requestMatchers("/api/billets/controler/**", "/api/titres-transport/controler/**")
                                 .hasAnyRole("CONTROLEUR", "ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/billets/acheter")
-                                .hasAnyRole("PASSAGER", "CAISSIER", "CONTROLEUR", "ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/titres-transport/souscrire")
-                                .hasAnyRole("PASSAGER", "CAISSIER", "ADMIN")
+                        // R1 : billet vendu à bord par le receveur uniquement
+                        .requestMatchers(HttpMethod.POST, "/api/billets/acheter").hasRole("CONTROLEUR")
+                        // R7 : annulation (contre-écriture) réservée à la supervision
+                        .requestMatchers(HttpMethod.POST, "/api/billets/*/annuler").hasAnyRole("CAISSIER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/billets/trajet/**").hasAnyRole("CAISSIER", "AGENT_EXPLOITATION", "ADMIN")
+                        // R9 : abonnement vendu en agence par le caissier
+                        .requestMatchers(HttpMethod.POST, "/api/titres-transport/souscrire").hasAnyRole("CAISSIER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/titres-transport").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/configurations-abonnement/**").authenticated()
                         .requestMatchers("/api/configurations-abonnement/**").hasRole("ADMIN")

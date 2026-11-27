@@ -1,13 +1,10 @@
 package tech.bassoum.malitrans.domain.billetterie.enums;
 
-import java.util.List;
-
+/**
+ * Un billet est acheté à la montée (règle R1) : il est émis directement VALIDE.
+ * ANNULE = correction d'une erreur de vente par contre-écriture (règle R7), jamais une suppression.
+ */
 public enum StatutBillet {
-    RESERVE,
     VALIDE,
-    UTILISE,
-    ANNULE;
-
-    /** Statuts qui occupent une place dans le bus (ANNULE libère la place). */
-    public static final List<StatutBillet> OCCUPANT_UNE_PLACE = List.of(RESERVE, VALIDE, UTILISE);
+    ANNULE
 }

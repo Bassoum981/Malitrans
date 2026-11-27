@@ -1,142 +1,146 @@
 package tech.bassoum.malitrans.domain.billetterie.service;
 
-import tech.bassoum.malitrans.shared.exception.BusinessException;
-import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tech.bassoum.malitrans.domain.billetterie.dto.AchatBilletRequestDto;
 import tech.bassoum.malitrans.domain.billetterie.dto.BilletResponseDto;
+import tech.bassoum.malitrans.domain.billetterie.dto.ControleBilletResponseDto;
 import tech.bassoum.malitrans.domain.billetterie.enums.StatutBillet;
+import tech.bassoum.malitrans.domain.billetterie.enums.TypeValidation;
 import tech.bassoum.malitrans.domain.billetterie.model.Billet;
+import tech.bassoum.malitrans.domain.billetterie.model.Validation;
 import tech.bassoum.malitrans.domain.billetterie.repository.BilletRepository;
+import tech.bassoum.malitrans.domain.billetterie.repository.ValidationRepository;
+import tech.bassoum.malitrans.domain.exploitation.enums.StatutTrajet;
 import tech.bassoum.malitrans.domain.exploitation.model.Affectation;
 import tech.bassoum.malitrans.domain.exploitation.repository.AffectationRepository;
+import tech.bassoum.malitrans.domain.exploitation.service.HoraireTrajetService;
 import tech.bassoum.malitrans.domain.paiement.enums.TypePaiement;
 import tech.bassoum.malitrans.domain.paiement.model.Paiement;
 import tech.bassoum.malitrans.domain.paiement.repository.PaiementRepository;
 import tech.bassoum.malitrans.domain.utilisateur.model.Passager;
+import tech.bassoum.malitrans.domain.utilisateur.model.Utilisateur;
 import tech.bassoum.malitrans.domain.utilisateur.repository.PassagerRepository;
-import tech.bassoum.malitrans.domain.vehicule.model.Vehicule;
+import tech.bassoum.malitrans.shared.exception.BusinessException;
+import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 
 import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
+/**
+ * Billetterie « vente à bord » : le billet est acheté à la montée auprès du receveur (R1, R2),
+ * payé en espèces (R6), jamais supprimé (R7), transférable une fois après une panne (R4).
+ */
 @Service
 @RequiredArgsConstructor
 public class BilletService {
 
+    public static final String MODE_PAIEMENT_ESPECES = "ESPECES";
+
     private final BilletRepository billetRepository;
+    private final ValidationRepository validationRepository;
     private final PassagerRepository passagerRepository;
     private final AffectationRepository affectationRepository;
     private final PaiementRepository paiementRepository;
+    private final HoraireTrajetService horaireTrajetService;
 
     @Transactional
-    public BilletResponseDto acheterBillet(AchatBilletRequestDto request) {
-        // 1. Passager optionnel pour un billet ponctuel
+    public BilletResponseDto vendreABord(AchatBilletRequestDto request, Utilisateur vendeur) {
         Passager passager = null;
         if (request.passagerId() != null) {
             passager = passagerRepository.findById(request.passagerId())
                     .orElseThrow(() -> new ResourceNotFoundException("Passager introuvable avec l'ID : " + request.passagerId()));
         }
 
-        // 2. Affectation et tarif de la ligne (verrouillée jusqu'à la fin de la transaction)
-        Affectation affectation = affectationRepository.findByIdForUpdate(request.affectationId())
-                .orElseThrow(() -> new ResourceNotFoundException("Affectation introuvable avec l'ID : " + request.affectationId()));
-
-        if (affectation.getLigne() == null || affectation.getLigne().getTarif() == null) {
-            throw new BusinessException("Aucune ligne ou aucun tarif n'est défini pour cette affectation.");
+        Affectation trajet = trouverTrajet(request.affectationId());
+        if (trajet.getLigne() == null || trajet.getLigne().getTarif() == null) {
+            throw new BusinessException("Aucune ligne ou aucun tarif n'est défini pour ce trajet.");
         }
 
-        // 3. Vente impossible sur un trajet terminé (reste possible pendant le trajet : vente à bord)
-        verifierTrajetNonTermine(affectation);
+        // R2 : vente uniquement pendant la fenêtre de montée. R5 : aucun blocage sur la capacité.
+        horaireTrajetService.verifierMonteeOuverte(trajet);
 
-        // 4. Contrôle de capacité du bus (placement libre, assis + debout)
-        verifierCapaciteDisponible(affectation);
-
-        // 5. Paiement de type BILLET (sans passager si achat ponctuel anonyme)
-        String refPaiement = (request.referencePaiement() != null && !request.referencePaiement().isBlank())
-                ? request.referencePaiement()
-                : "PAY-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-
-        Paiement paiement = Paiement.builder()
-                .montant(affectation.getLigne().getTarif())
-                .date(LocalDateTime.now())
-                .modePaiement(request.modePaiement())
-                .reference(refPaiement)
+        LocalDateTime maintenant = LocalDateTime.now();
+        Paiement paiement = paiementRepository.save(Paiement.builder()
+                .montant(trajet.getLigne().getTarif())
+                .date(maintenant)
+                .modePaiement(MODE_PAIEMENT_ESPECES)
+                .reference("PAY-" + codeAleatoire())
                 .statut("Réussi")
                 .typePaiement(TypePaiement.BILLET)
                 .passager(passager)
-                .build();
+                .build());
 
-        paiement = paiementRepository.save(paiement);
-
-        // 6. Émission du billet ponctuel
         Billet billet = Billet.builder()
-                .numeroBillet(genererNumeroBillet())
-                .dateEmission(LocalDateTime.now())
+                .numeroBillet("MLT-" + Year.now().getValue() + "-" + codeAleatoire())
+                .dateEmission(maintenant)
                 .statut(StatutBillet.VALIDE)
                 .passager(passager)
-                .affectation(affectation)
+                .affectation(trajet)
+                .vendeur(vendeur)
                 .paiement(paiement)
                 .build();
 
         return mapToResponse(billetRepository.save(billet));
     }
 
+    /**
+     * Scan d'un billet à bord (non consommant). Le billet est accepté :
+     * - sur son propre trajet ;
+     * - une seule fois sur un trajet suivant de la même ligne, le même jour, si son trajet a été interrompu (R4).
+     */
     @Transactional
-    public BilletResponseDto validerEmbarquement(String numeroBillet, Long affectationIdControle) {
-        if (!affectationRepository.existsById(affectationIdControle)) {
-            throw new ResourceNotFoundException("Trajet du contrôleur introuvable avec l'ID : " + affectationIdControle);
-        }
+    public ControleBilletResponseDto controler(String numeroBillet, Long affectationIdControle, Utilisateur agent) {
+        Affectation trajetControle = trouverTrajet(affectationIdControle);
 
         Billet billet = billetRepository.findByNumeroBillet(numeroBillet)
                 .orElseThrow(() -> new ResourceNotFoundException("Billet invalide ou introuvable : " + numeroBillet));
-
-        if (billet.getStatut() == StatutBillet.UTILISE) {
-            throw new BusinessException("Alerte : Ce billet a déjà été utilisé !");
-        }
 
         if (billet.getStatut() == StatutBillet.ANNULE) {
             throw new BusinessException("Ce billet a été annulé et n'est plus valable.");
         }
 
-        if (billet.getStatut() != StatutBillet.VALIDE) {
-            throw new BusinessException("Ce billet n'est pas encore payé/validé.");
+        Affectation trajetOrigine = billet.getAffectation();
+        if (trajetOrigine.getId().equals(trajetControle.getId())) {
+            return new ControleBilletResponseDto(false, "Billet valable sur ce trajet.", mapToResponse(billet));
         }
 
-        // Un billet n'est valable que pour le trajet sur lequel il a été vendu
-        Affectation trajetDuBillet = billet.getAffectation();
-        if (!trajetDuBillet.getId().equals(affectationIdControle)) {
-            String ligne = trajetDuBillet.getLigne() != null ? trajetDuBillet.getLigne().getNumero() : "?";
-            throw new BusinessException("Billet non valable sur ce trajet : il a été émis pour la ligne " + ligne
-                    + " le " + trajetDuBillet.getDate() + " à " + trajetDuBillet.getHeureDebut() + ".");
-        }
+        verifierTransfertPossible(billet, trajetOrigine, trajetControle);
 
-        billet.setStatut(StatutBillet.UTILISE);
-        return mapToResponse(billetRepository.save(billet));
+        validationRepository.save(Validation.builder()
+                .type(TypeValidation.TRANSFERT_BILLET)
+                .dateValidation(LocalDateTime.now())
+                .affectation(trajetControle)
+                .agent(agent)
+                .billet(billet)
+                .build());
+
+        return new ControleBilletResponseDto(true,
+                "Billet accepté en transfert (trajet de " + trajetOrigine.getHeureDebut() + " interrompu).",
+                mapToResponse(billet));
     }
 
+    /**
+     * Correction d'une erreur de vente par contre-écriture (R7) : le billet reste en base, marqué ANNULE.
+     */
     @Transactional
-    public BilletResponseDto annulerBillet(Long billetId) {
+    public BilletResponseDto annuler(Long billetId, String motif, Utilisateur auteur) {
         Billet billet = billetRepository.findById(billetId)
-                .orElseThrow(() -> new ResourceNotFoundException("Billet introuvable."));
+                .orElseThrow(() -> new ResourceNotFoundException("Billet introuvable avec l'ID : " + billetId));
 
-        if (billet.getStatut() == StatutBillet.UTILISE) {
-            throw new BusinessException("Impossible d'annuler un billet déjà utilisé.");
+        if (billet.getStatut() == StatutBillet.ANNULE) {
+            throw new BusinessException("Ce billet est déjà annulé.");
         }
 
         billet.setStatut(StatutBillet.ANNULE);
+        billet.setMotifAnnulation(motif.trim());
+        billet.setDateAnnulation(LocalDateTime.now());
+        billet.setAnnulePar(auteur);
         return mapToResponse(billetRepository.save(billet));
-    }
-
-    @Transactional(readOnly = true)
-    public List<BilletResponseDto> getAllBillets() {
-        return billetRepository.findAll().stream()
-                .map(this::mapToResponse)
-                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -153,49 +157,46 @@ public class BilletService {
                 .toList();
     }
 
-    private void verifierTrajetNonTermine(Affectation affectation) {
-        if (affectation.getDate() == null || affectation.getHeureFin() == null) {
-            return; // Anciennes affectations sans horaire complet : pas de contrôle possible
+    private void verifierTransfertPossible(Billet billet, Affectation origine, Affectation destination) {
+        String refusBase = "Billet non valable sur ce trajet : il a été émis pour la ligne "
+                + (origine.getLigne() != null ? origine.getLigne().getNumero() : "?")
+                + " le " + origine.getDate() + " à " + origine.getHeureDebut();
+
+        if (origine.getStatut() != StatutTrajet.INTERROMPU) {
+            throw new BusinessException(refusBase + ".");
         }
-        LocalDateTime finTrajet = LocalDateTime.of(affectation.getDate(), affectation.getHeureFin());
-        if (finTrajet.isBefore(LocalDateTime.now())) {
-            throw new BusinessException("Ce trajet est terminé depuis le " + affectation.getDate()
-                    + " à " + affectation.getHeureFin() + " : vente impossible.");
+
+        boolean memeLigne = origine.getLigne() != null && destination.getLigne() != null
+                && Objects.equals(origine.getLigne().getId(), destination.getLigne().getId());
+        boolean memeJour = Objects.equals(origine.getDate(), destination.getDate());
+        boolean trajetSuivant = destination.getHeureDebut().isAfter(origine.getHeureDebut());
+
+        if (!memeLigne || !memeJour || !trajetSuivant) {
+            throw new BusinessException(refusBase
+                    + " (interrompu) : transfert possible uniquement sur un trajet suivant de la même ligne, le même jour.");
         }
+
+        if (validationRepository.existsByBilletIdAndType(billet.getId(), TypeValidation.TRANSFERT_BILLET)) {
+            throw new BusinessException("Ce billet a déjà été utilisé pour un transfert.");
+        }
+
+        horaireTrajetService.verifierMonteeOuverte(destination);
     }
 
-    private void verifierCapaciteDisponible(Affectation affectation) {
-        Vehicule vehicule = affectation.getVehicule();
-        int capaciteTotale = valeurOuZero(vehicule.getCapaciteAssise()) + valeurOuZero(vehicule.getCapaciteDebout());
-
-        // Capacité non renseignée sur le véhicule : vente impossible tant qu'elle n'est pas configurée
-        if (capaciteTotale <= 0) {
-            throw new BusinessException("La capacité du bus " + vehicule.getImmatriculation()
-                    + " n'est pas renseignée : vente impossible pour ce trajet.");
-        }
-
-        long placesOccupees = billetRepository.countByAffectationIdAndStatutIn(
-                affectation.getId(), StatutBillet.OCCUPANT_UNE_PLACE);
-
-        if (placesOccupees >= capaciteTotale) {
-            throw new BusinessException("Ce bus est complet pour ce trajet ("
-                    + placesOccupees + "/" + capaciteTotale + " places).");
-        }
+    private Affectation trouverTrajet(Long affectationId) {
+        return affectationRepository.findById(affectationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Trajet introuvable avec l'ID : " + affectationId));
     }
 
-    private static int valeurOuZero(Integer valeur) {
-        return valeur != null ? valeur : 0;
-    }
-
-    private String genererNumeroBillet() {
-        String randomCode = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        return "MLT-" + Year.now().getValue() + "-" + randomCode;
+    private static String codeAleatoire() {
+        return UUID.randomUUID().toString().substring(0, 8).toUpperCase();
     }
 
     private BilletResponseDto mapToResponse(Billet b) {
         String nomComplet = b.getPassager() != null
                 ? b.getPassager().getPrenom() + " " + b.getPassager().getNom()
                 : "Passager ponctuel";
+        Affectation a = b.getAffectation();
 
         return new BilletResponseDto(
                 b.getId(),
@@ -207,12 +208,15 @@ public class BilletService {
                 b.getPaiement() != null ? b.getPaiement().getReference() : null,
                 b.getPassager() != null ? b.getPassager().getId() : null,
                 nomComplet,
-                b.getAffectation().getId(),
-                b.getAffectation().getLigne() != null ? b.getAffectation().getLigne().getNumero() : null,
-                b.getAffectation().getLigne() != null ? b.getAffectation().getLigne().getNom() : null,
-                b.getAffectation().getDate(),
-                b.getAffectation().getHeureDebut(),
-                b.getAffectation().getVehicule() != null ? b.getAffectation().getVehicule().getImmatriculation() : null
+                a.getId(),
+                a.getLigne() != null ? a.getLigne().getNumero() : null,
+                a.getLigne() != null ? a.getLigne().getNom() : null,
+                a.getDate(),
+                a.getHeureDebut(),
+                a.getVehicule() != null ? a.getVehicule().getImmatriculation() : null,
+                b.getVendeur() != null ? b.getVendeur().getId() : null,
+                b.getMotifAnnulation(),
+                b.getDateAnnulation()
         );
     }
 }

@@ -21,15 +21,12 @@ public interface BilletRepository extends JpaRepository<Billet, Long> {
 
     boolean existsByAffectationId(Long affectationId);
 
-    // Nombre de billets occupant une place sur un trajet (contrôle de capacité)
-    long countByAffectationIdAndStatutIn(Long affectationId, List<StatutBillet> statuts);
-
-    // Places occupées pour plusieurs trajets en une requête : [affectationId, nombre]
+    // Billets d'un statut donné pour plusieurs trajets en une requête : [affectationId, nombre]
     @Query("""
             SELECT b.affectation.id, COUNT(b) FROM Billet b
-            WHERE b.affectation.id IN :affectationIds AND b.statut IN :statuts
+            WHERE b.affectation.id IN :affectationIds AND b.statut = :statut
             GROUP BY b.affectation.id
             """)
     List<Object[]> compterParAffectation(@Param("affectationIds") List<Long> affectationIds,
-                                         @Param("statuts") List<StatutBillet> statuts);
+                                         @Param("statut") StatutBillet statut);
 }

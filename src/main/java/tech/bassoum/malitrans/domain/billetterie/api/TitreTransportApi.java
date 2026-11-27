@@ -23,13 +23,10 @@ public class TitreTransportApi {
     private final TitreTransportService titreTransportService;
     private final AccesService accesService;
 
+    // Vente ou renouvellement en agence par le caissier (espèces)
     @PostMapping("/souscrire")
-    public ResponseEntity<TitreTransportResponseDto> souscrire(@Valid @RequestBody SouscriptionTitreRequestDto request,
-                                                               @AuthenticationPrincipal Utilisateur courant) {
-        Long passagerId = accesService.resoudrePassagerAcheteur(request.passagerId(), courant);
-        SouscriptionTitreRequestDto souscription = new SouscriptionTitreRequestDto(
-                passagerId, request.modePaiement(), request.referencePaiement());
-        return ResponseEntity.status(HttpStatus.CREATED).body(titreTransportService.souscrireOuRenouveler(souscription));
+    public ResponseEntity<TitreTransportResponseDto> souscrire(@Valid @RequestBody SouscriptionTitreRequestDto request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(titreTransportService.souscrireOuRenouveler(request));
     }
 
     @GetMapping("/passager/{passagerId}")
@@ -44,9 +41,12 @@ public class TitreTransportApi {
         return ResponseEntity.ok(titreTransportService.getAllTitres());
     }
 
-    // Contrôle du QR code d'abonnement à bord (vérifie la validité sans invalider le pass)
+    // Scan de l'abonnement à la montée : enregistre la montée sur le trajet du receveur
+    // Ex : POST /api/titres-transport/controler/PASS-2026-AB12CD34?affectationId=42
     @PostMapping("/controler/{codeTitre}")
-    public ResponseEntity<TitreTransportResponseDto> controlerTitre(@PathVariable String codeTitre) {
-        return ResponseEntity.ok(titreTransportService.verifierTitre(codeTitre));
+    public ResponseEntity<TitreTransportResponseDto> controlerTitre(@PathVariable String codeTitre,
+                                                                    @RequestParam Long affectationId,
+                                                                    @AuthenticationPrincipal Utilisateur agent) {
+        return ResponseEntity.ok(titreTransportService.verifierTitre(codeTitre, affectationId, agent));
     }
 }

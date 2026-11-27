@@ -67,16 +67,29 @@ Chaque domaine suit `api/` (contrôleurs `XxxApi`) → `service/` (`@Transaction
 - `@EnableMethodSecurity` est actif : contrôle d'accès par `@PreAuthorize("hasRole('XXX')")` sur les endpoints (aujourd'hui seul `EmployeAdminApi` est protégé par rôle ; les autres APIs exigent seulement un token).
 - `Utilisateur.getAuthorities()` ajoute le préfixe `ROLE_` s'il manque : `RESPONSABLE_FLOTTE` et `AGENT_EXPLOITATION` sont stockés sans préfixe (colonne MySQL `ENUM`, valeur exposée telle quelle dans `JwtResponseDto.role`) mais deviennent `ROLE_RESPONSABLE_FLOTTE` / `ROLE_AGENT_EXPLOITATION` côté Spring Security. Ne pas renommer les valeurs de l'enum (casse les données existantes et les clients).
 
+### Règles métier (modèle « vente à bord »)
+
+Référence complète : `roadmap.md` §2 (règles R1–R10). Points structurants pour le code :
+
+- **Paiement en espèces uniquement** (`BilletService.MODE_PAIEMENT_ESPECES`), mobile money hors MVP.
+- **Le contrôleur (`ROLE_CONTROLEUR`) est le receveur** : il vend les billets à bord et scanne les abonnements. Le passager n'achète rien via l'API.
+- **Abonnements vendus en agence** par le caissier (`ROLE_CAISSIER`).
+- Fenêtre de montée centralisée dans `HoraireTrajetService.verifierMonteeOuverte` : de `heureDebut - malitrans.billetterie.tolerance-avant-depart-minutes` à `heureFin`, hors trajets `TERMINE`/`INTERROMPU`. Toute règle « pendant le trajet » doit passer par ce service.
+
 ### Exploitation
 
-Création d'affectation : `heureFin > heureDebut`, pas de chevauchement de créneau pour un même chauffeur ou véhicule à la même date, véhicule `EN_PANNE`/`EN_MAINTENANCE` refusé. Suppression refusée si des billets existent.
+- Une `Affectation` = **un trajet** (date + heure début/fin), statut `StatutTrajet` : `PLANIFIE → EN_COURS → TERMINE`, ou `INTERROMPU`. **Un trajet ne s'annule jamais.**
+- Création : `heureFin > heureDebut`, pas de chevauchement de créneau pour un même chauffeur ou véhicule à la même date, véhicule `EN_PANNE`/`EN_MAINTENANCE` refusé. Statut toujours initialisé à `PLANIFIE`. Suppression refusée si des billets existent.
+- `GET /api/trajets` (`TrajetApi`) : vue apps sans données du chauffeur, filtres `ligneId`, `date` (défaut aujourd'hui), `aVenir` (défaut true). La **capacité est un indicateur** (billets vendus + montées contrôlées, `placesRestantes`, `surcharge`), jamais un blocage.
+- `POST /api/trajets/{id}/interrompre` (panne en route) : trajet `INTERROMPU` + `interrompuLe`, véhicule `EN_PANNE`, création d'une `Panne`. Un chauffeur ne peut interrompre que ses propres trajets.
 
 ### Billetterie
 
-- **Billet** (`BilletService`) : achat lié à une `Affectation` ; tarif = `affectation.ligne.tarif`. Passager optionnel (billet ponctuel anonyme). **Pas de notion de siège** (placement libre, assis + debout) : la vente est bloquée quand le nombre de billets `RESERVE`/`VALIDE`/`UTILISE` de l'affectation atteint `capaciteAssise + capaciteDebout` du véhicule (capacité non renseignée = vente refusée). Une `Affectation` = **un trajet** (date + heure début/fin), pas un service de plusieurs rotations. Vente refusée une fois `date + heureFin` passée. L'affectation est lue avec `findByIdForUpdate` (verrou pessimiste) pour éviter la survente en concurrence. Les abonnés (`TitreTransport`) ne consomment pas de place dans ce comptage. La règle « statuts qui occupent une place » est centralisée dans `StatutBillet.OCCUPANT_UNE_PLACE` (utilisée aussi par `TrajetService` pour les places restantes).
-- **Recherche de trajets** (`TrajetApi`, `GET /api/trajets`) : vue apps sans données du chauffeur, filtres `ligneId`, `date` (défaut : aujourd'hui), `aVenir` (défaut : true = non terminés), places restantes calculées en une requête groupée.
-- **Contrôle à bord** : `POST /api/billets/controler/{numeroBillet}?affectationId=` — le billet doit appartenir au trajet du contrôleur. Crée un `Paiement` de type `BILLET` puis le billet `MLT-<année>-<code>` au statut `VALIDE`. Le contrôle à bord passe `VALIDE → UTILISE` (refus si `UTILISE`/`ANNULE`).
-- **TitreTransport** (abonnement) : obligatoirement rattaché à un `Passager`, code `PASS-...` pour le QR, période `dateDebut`/`dateFin`, `montantPaye` figé à la souscription, basé sur une `ConfigurationAbonnement`.
+- **Billet** : vendu à bord (`POST /api/billets/acheter`, rôle CONTROLEUR) pendant la fenêtre de montée, émis directement `VALIDE`, tarif = `ligne.tarif`, passager optionnel, `vendeur` = agent connecté. Statuts : `VALIDE`, `ANNULE` uniquement.
+- **Scan billet** (`POST /api/billets/controler/{numero}?affectationId=`) : **non consommant**. Accepté sur son propre trajet, ou **une seule fois** en transfert sur un trajet suivant de la même ligne le même jour si son trajet d'origine est `INTERROMPU` (trace `Validation` de type `TRANSFERT_BILLET`). Réponse `ControleBilletResponseDto` (`transfert`, `message`, `billet`).
+- **Annulation** (`POST /api/billets/{id}/annuler`, CAISSIER/ADMIN) : contre-écriture avec motif, auteur et date ; un billet n'est **jamais supprimé**.
+- **TitreTransport** (abonnement) : vendu/renouvelé par le caissier (`POST /api/titres-transport/souscrire`), rattaché à un `Passager`, code `PASS-...`, `montantPaye` figé. Scan (`POST /api/titres-transport/controler/{code}?affectationId=`) : vérifie statut et période, enregistre une `Validation` `MONTEE_ABONNE` ; refusé si déjà présenté sur ce trajet (anti-partage).
+- **`Validation`** : trace des montées contrôlées (abonnés, transferts), base de la fréquentation.
 
 ### Gestion des erreurs
 
