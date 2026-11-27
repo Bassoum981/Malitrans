@@ -95,6 +95,16 @@ public abstract class AbstractIntegrationTest {
         return executer(requete, utilisateur);
     }
 
+    protected ResultActions put(String url, String json, Utilisateur utilisateur) throws Exception {
+        return executer(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url)
+                .contentType(MediaType.APPLICATION_JSON).content(json), utilisateur);
+    }
+
+    protected ResultActions patch(String url, String json, Utilisateur utilisateur) throws Exception {
+        return executer(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(url)
+                .contentType(MediaType.APPLICATION_JSON).content(json), utilisateur);
+    }
+
     protected ResultActions delete(String url, Utilisateur utilisateur) throws Exception {
         return executer(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(url), utilisateur);
     }
@@ -162,6 +172,12 @@ public abstract class AbstractIntegrationTest {
         c.setDateExpirationPermis(JOUR.plusYears(2));
         c.setSalaire(150000.0);
         return utilisateurRepository.save(c);
+    }
+
+    protected ResponsableFlotte creerResponsableFlotte() {
+        ResponsableFlotte r = completer(new ResponsableFlotte(), RoleUtilisateur.RESPONSABLE_FLOTTE, "Flotte");
+        r.setMatricule("FLT-" + suivant());
+        return utilisateurRepository.save(r);
     }
 
     protected AgentExploitation creerAgentExploitation() {

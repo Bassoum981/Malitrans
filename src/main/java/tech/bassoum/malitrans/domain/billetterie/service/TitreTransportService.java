@@ -27,6 +27,9 @@ import tech.bassoum.malitrans.domain.paiement.repository.PaiementRepository;
 import tech.bassoum.malitrans.domain.utilisateur.model.Passager;
 import tech.bassoum.malitrans.domain.utilisateur.repository.PassagerRepository;
 
+import org.springframework.data.domain.Sort;
+import tech.bassoum.malitrans.shared.web.PageResponseDto;
+import tech.bassoum.malitrans.shared.web.Pagination;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.Year;
@@ -140,6 +143,38 @@ public class TitreTransportService {
         return mapToResponse(titre);
     }
 
+    /** Suspension (fraude, perte de carte…) : le titre est refusé au scan et listé dans les données embarquées. */
+    @Transactional
+    public TitreTransportResponseDto suspendre(String codeTitre) {
+        TitreTransport titre = trouverParCode(codeTitre);
+        if (titre.getStatut() != StatutTitreTransport.ACTIF) {
+            throw new BusinessException("Seul un abonnement actif peut être suspendu (statut actuel : " + titre.getStatut() + ").");
+        }
+        titre.setStatut(StatutTitreTransport.SUSPENDU);
+        return mapToResponse(titreRepository.save(titre));
+    }
+
+    /** Réactivation : impossible si le titre a expiré entre-temps. */
+    @Transactional(noRollbackFor = BusinessException.class)
+    public TitreTransportResponseDto reactiver(String codeTitre) {
+        TitreTransport titre = trouverParCode(codeTitre);
+        if (titre.getStatut() != StatutTitreTransport.SUSPENDU) {
+            throw new BusinessException("Seul un abonnement suspendu peut être réactivé.");
+        }
+        if (LocalDateTime.now(clock).isAfter(titre.getDateFin())) {
+            titre.setStatut(StatutTitreTransport.EXPIRE);
+            titreRepository.save(titre);
+            throw new BusinessException("Abonnement expiré le " + titre.getDateFin() + " : réactivation impossible.");
+        }
+        titre.setStatut(StatutTitreTransport.ACTIF);
+        return mapToResponse(titreRepository.save(titre));
+    }
+
+    private TitreTransport trouverParCode(String codeTitre) {
+        return titreRepository.findByCodeTitre(codeTitre)
+                .orElseThrow(() -> new ResourceNotFoundException("Titre de transport introuvable : " + codeTitre));
+    }
+
     /** QR signé de l'abonnement, à validité courte. */
     @Transactional(readOnly = true)
     public QrAbonnementResponseDto genererQr(String codeTitre) {
@@ -164,10 +199,9 @@ public class TitreTransportService {
     }
 
     @Transactional(readOnly = true)
-    public List<TitreTransportResponseDto> getAllTitres() {
-        return titreRepository.findAll().stream()
-                .map(this::mapToResponse)
-                .toList();
+    public PageResponseDto<TitreTransportResponseDto> getAllTitres(int page, int taille) {
+        return PageResponseDto.de(titreRepository.findAll(
+                Pagination.de(page, taille, Sort.by(Sort.Order.desc("dateDebut")))), this::mapToResponse);
     }
 
     private String genererCodeTitre() {

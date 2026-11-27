@@ -14,6 +14,8 @@ import tech.bassoum.malitrans.domain.billetterie.dto.QrAbonnementResponseDto;
 import tech.bassoum.malitrans.domain.billetterie.dto.TitreTransportResponseDto;
 import tech.bassoum.malitrans.domain.billetterie.service.TitreTransportService;
 
+import tech.bassoum.malitrans.shared.web.PageResponseDto;
+import tech.bassoum.malitrans.shared.web.Pagination;
 import java.util.List;
 
 @RestController
@@ -38,6 +40,16 @@ public class TitreTransportApi {
         return ResponseEntity.ok(titreTransportService.getTitresByPassager(passagerId));
     }
 
+    @PostMapping("/{codeTitre}/suspendre")
+    public ResponseEntity<TitreTransportResponseDto> suspendre(@PathVariable String codeTitre) {
+        return ResponseEntity.ok(titreTransportService.suspendre(codeTitre));
+    }
+
+    @PostMapping("/{codeTitre}/reactiver")
+    public ResponseEntity<TitreTransportResponseDto> reactiver(@PathVariable String codeTitre) {
+        return ResponseEntity.ok(titreTransportService.reactiver(codeTitre));
+    }
+
     // QR signé de l'abonnement (passager titulaire, caissier ou admin)
     @GetMapping("/{codeTitre}/qr")
     public ResponseEntity<QrAbonnementResponseDto> qr(@PathVariable String codeTitre,
@@ -47,9 +59,12 @@ public class TitreTransportApi {
         return ResponseEntity.ok(qr);
     }
 
+    // Ex : GET /api/titres-transport?page=0&taille=20 (admin)
     @GetMapping
-    public ResponseEntity<List<TitreTransportResponseDto>> getAll() {
-        return ResponseEntity.ok(titreTransportService.getAllTitres());
+    public ResponseEntity<PageResponseDto<TitreTransportResponseDto>> getAll(
+            @RequestParam(defaultValue = Pagination.PAGE_DEFAUT) int page,
+            @RequestParam(defaultValue = Pagination.TAILLE_DEFAUT) int taille) {
+        return ResponseEntity.ok(titreTransportService.getAllTitres(page, taille));
     }
 
     // Scan de l'abonnement à la montée : enregistre la montée sur le trajet du receveur

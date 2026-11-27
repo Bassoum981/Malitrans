@@ -13,6 +13,8 @@ import tech.bassoum.malitrans.domain.utilisateur.dto.PassagerRequestDto;
 import tech.bassoum.malitrans.domain.utilisateur.dto.PassagerResponseDto;
 import tech.bassoum.malitrans.domain.utilisateur.service.PassagerService;
 
+import tech.bassoum.malitrans.shared.web.PageResponseDto;
+import tech.bassoum.malitrans.shared.web.Pagination;
 import java.util.List;
 
 @RestController
@@ -29,9 +31,12 @@ public class PassagerApi {
         return new ResponseEntity<>(nouveauPassager, HttpStatus.CREATED);
     }
 
+    // Ex : GET /api/auth/passagers?page=0&taille=20 (admin)
     @GetMapping
-    public ResponseEntity<List<PassagerResponseDto>> listerPassagers() {
-        return ResponseEntity.ok(passagerService.listerPassagers());
+    public ResponseEntity<PageResponseDto<PassagerResponseDto>> listerPassagers(
+            @RequestParam(defaultValue = Pagination.PAGE_DEFAUT) int page,
+            @RequestParam(defaultValue = Pagination.TAILLE_DEFAUT) int taille) {
+        return ResponseEntity.ok(passagerService.listerPassagers(page, taille));
     }
 
     @GetMapping("/{id}")

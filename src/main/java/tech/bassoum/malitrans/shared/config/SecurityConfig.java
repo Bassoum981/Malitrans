@@ -54,6 +54,11 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/appareils/**").hasRole("ADMIN")
                         .requestMatchers("/api/sync/**").hasRole("CONTROLEUR")
 
+                        // --- Suspension des comptes et des abonnements ---
+                        .requestMatchers("/api/admin/utilisateurs/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/titres-transport/*/suspendre", "/api/titres-transport/*/reactiver")
+                                .hasAnyRole("CAISSIER", "ADMIN")
+
                         // --- Administration RH ---
                         .requestMatchers("/api/admin/employes/**").hasRole("ADMIN")
 
@@ -63,6 +68,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/vehicules/**").hasAnyRole("ADMIN", "RESPONSABLE_FLOTTE")
 
                         // --- Exploitation : lecture ouverte (apps usager / guichet), écriture réservée ---
+                        .requestMatchers(HttpMethod.GET, "/api/admin/affectations/a-reaffecter")
+                                .hasAnyRole("ADMIN", "AGENT_EXPLOITATION", "RESPONSABLE_FLOTTE")
                         .requestMatchers(HttpMethod.GET, "/api/admin/lignes/**", "/api/admin/affectations/**").authenticated()
                         .requestMatchers("/api/admin/lignes/**", "/api/admin/affectations/**")
                                 .hasAnyRole("ADMIN", "AGENT_EXPLOITATION")
@@ -71,6 +78,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/trajets/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/trajets/*/interrompre")
                                 .hasAnyRole("CONTROLEUR", "CHAUFFEUR", "AGENT_EXPLOITATION", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/trajets/*/demarrer", "/api/trajets/*/terminer")
+                                .hasAnyRole("CHAUFFEUR", "AGENT_EXPLOITATION", "ADMIN")
+                        .requestMatchers("/api/chauffeur/**").hasRole("CHAUFFEUR")
+
+                        // --- Réseau : consultation (apps) et arrêts (exploitation) ---
+                        .requestMatchers(HttpMethod.GET, "/api/lignes/**").authenticated()
+                        .requestMatchers("/api/admin/arrets/**").hasAnyRole("ADMIN", "AGENT_EXPLOITATION")
 
                         // --- Billetterie ---
                         .requestMatchers("/api/billets/controler/**", "/api/titres-transport/controler/**")

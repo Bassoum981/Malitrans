@@ -1,5 +1,9 @@
 package tech.bassoum.malitrans.domain.utilisateur.service;
 
+import org.springframework.data.domain.Sort;
+import tech.bassoum.malitrans.shared.web.PageResponseDto;
+import tech.bassoum.malitrans.shared.web.Pagination;
+
 import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -57,10 +61,9 @@ public class PassagerService {
 
     // --- GET : Lister tous les passagers ---
     @Transactional(readOnly = true)
-    public List<PassagerResponseDto> listerPassagers() {
-        return passagerRepository.findAll().stream()
-                .map(passagerMapper::toDto)
-                .toList();
+    public PageResponseDto<PassagerResponseDto> listerPassagers(int page, int taille) {
+        return PageResponseDto.de(passagerRepository.findAll(
+                Pagination.de(page, taille, Sort.by("nom", "prenom"))), passagerMapper::toDto);
     }
 
     // --- UPDATE : Mettre à jour un passager ---

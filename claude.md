@@ -67,6 +67,7 @@ Chaque domaine suit `api/` (contrôleurs `XxxApi`) → `service/` (`@Transaction
 
 - JWT stateless : `POST /api/auth/login` → `JwtResponseDto` ; filtre `JwtAuthenticationFilter` avant `UsernamePasswordAuthenticationFilter`. Secret et durée définis dans `application.properties` (`application.security.jwt.secret-key` / `application.security.jwt.expiration`), injectés par `@Value` sans valeur par défaut.
 - **Matrice d'accès par route centralisée dans `SecurityConfig`** (publiques : `POST /api/auth/connexion`, `POST /api/auth/passagers/inscription`, Swagger). Toute nouvelle route doit y être ajoutée ; sinon elle tombe sur `anyRequest().authenticated()`.
+- **Le filtre JWT vérifie l'état du compte** (`isEnabled` + `isAccountNonLocked`) : un compte suspendu (`POST /api/admin/utilisateurs/{id}/suspendre|reactiver`, ADMIN) perd l'accès immédiatement, même avec un token valide.
 - Appartenance des données (un passager n'accède qu'à ses billets, titres et compte ; un passager achète toujours pour lui-même) : `shared/security/AccesService`, appelé dans les contrôleurs avec `@AuthenticationPrincipal Utilisateur courant`.
 - `@EnableMethodSecurity` est actif : contrôle d'accès par `@PreAuthorize("hasRole('XXX')")` sur les endpoints (aujourd'hui seul `EmployeAdminApi` est protégé par rôle ; les autres APIs exigent seulement un token).
 - `Utilisateur.getAuthorities()` ajoute le préfixe `ROLE_` s'il manque : `RESPONSABLE_FLOTTE` et `AGENT_EXPLOITATION` sont stockés sans préfixe (colonne MySQL `ENUM`, valeur exposée telle quelle dans `JwtResponseDto.role`) mais deviennent `ROLE_RESPONSABLE_FLOTTE` / `ROLE_AGENT_EXPLOITATION` côté Spring Security. Ne pas renommer les valeurs de l'enum (casse les données existantes et les clients).
@@ -85,6 +86,10 @@ Référence complète : `roadmap.md` §2 (règles R1–R10). Points structurants
 - Une `Affectation` = **un trajet** (date + heure début/fin), statut `StatutTrajet` : `PLANIFIE → EN_COURS → TERMINE`, ou `INTERROMPU`. **Un trajet ne s'annule jamais.**
 - Création : `heureFin > heureDebut`, pas de chevauchement de créneau pour un même chauffeur ou véhicule à la même date, véhicule `EN_PANNE`/`EN_MAINTENANCE` refusé. Statut toujours initialisé à `PLANIFIE`. Suppression refusée si des billets existent.
 - `GET /api/trajets` (`TrajetApi`) : vue apps sans données du chauffeur, filtres `ligneId`, `date` (défaut aujourd'hui), `aVenir` (défaut true). La **capacité est un indicateur** (billets vendus + montées contrôlées, `placesRestantes`, `surcharge`), jamais un blocage.
+- Cycle de vie : `POST /api/trajets/{id}/demarrer` (PLANIFIE → EN_COURS, dès l'ouverture de la fenêtre) et `/terminer` (EN_COURS → TERMINE) par le chauffeur (ses trajets uniquement), l'agent d'exploitation ou l'admin. Espace chauffeur : `GET /api/chauffeur/trajets?date=`.
+- Réaffectation : `PUT /api/admin/affectations/{id}` réservé aux trajets `PLANIFIE` sans billet (chevauchement calculé en excluant le trajet lui-même via `exclureId`). `GET /api/admin/affectations/a-reaffecter` liste les trajets planifiés dont le bus est `EN_PANNE`/`EN_MAINTENANCE`.
+- Véhicules : `PUT /api/admin/vehicules/{id}` (`VehiculeRequestDto`) et `PATCH /{id}/etat`. Les GET/POST existants exposent encore l'entité `Vehicule` (dette assumée pour ne pas casser le back-office).
+- Réseau : `GET /api/lignes` et `/api/lignes/{id}` (détail avec arrêts ordonnés) pour les apps ; arrêts gérés via `POST /api/admin/lignes/{id}/arrets` et `/api/admin/arrets/{id}` (position unique par ligne). Numéro de ligne unique ; suppression de ligne refusée si des trajets y sont rattachés.
 - `POST /api/trajets/{id}/interrompre` (panne en route) : trajet `INTERROMPU` + `interrompuLe`, véhicule `EN_PANNE`, création d'une `Panne`. Un chauffeur ne peut interrompre que ses propres trajets.
 
 ### Billetterie
@@ -109,6 +114,11 @@ Référence complète : `roadmap.md` §2 (règles R1–R10). Points structurants
 - **Synchronisation** (`/api/sync/ventes`, `/api/sync/validations`, rôle CONTROLEUR) : **idempotente** (vente = numéro de billet ; validation = `{codeAppareil}:{idLocal}` dans `Validation.idExterne`). Une vente signée est **toujours enregistrée** (espèces encaissées) ; seules les données invalides/falsifiées sont `REJETE`. Les irrégularités créent des **`Anomalie`** (`TypeAnomalie`) attribuées à l'agent, consultables via `GET /api/rapports/anomalies`.
 - Transfert hors ligne d'un billet pas encore synchronisé : `Validation` sans billet + anomalie `BILLET_INCONNU`, **résolue automatiquement** quand la vente arrive (rattachement par `referenceExterne`, puis contrôle du transfert rejoué). Délai max : `malitrans.billetterie.delai-transfert-hors-ligne-minutes` (90).
 - **Données embarquées** (`GET /api/sync/donnees-embarquees?appareilCode=`) : trajets du jour, clés publiques serveur et appareils, délais, abonnements suspendus.
+
+### Conventions transverses
+
+- **Pagination** : `shared/web/PageResponseDto` (`contenu`, `page`, `taille`, `totalElements`, `totalPages`) et `Pagination.de(page, taille, tri)` (page ≥ 0, taille 1–100, défaut 20). Utilisée par `GET /api/admin/affectations` (filtres `date`, `ligneId`), `GET /api/auth/passagers`, `GET /api/titres-transport`. Ne jamais exposer `Page` de Spring Data directement.
+- Abonnements : `POST /api/titres-transport/{code}/suspendre|reactiver` (CAISSIER/ADMIN) ; un titre expiré ne peut pas être réactivé.
 
 ### Gestion des erreurs
 
