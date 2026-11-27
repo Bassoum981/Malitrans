@@ -18,4 +18,10 @@ public interface VersementRepository extends JpaRepository<Versement, Long> {
             ORDER BY v.dateVersement
             """)
     List<Versement> ecartsEntre(@Param("debut") LocalDateTime debut, @Param("fin") LocalDateTime fin);
+
+    @Query("""
+            SELECT v FROM Versement v JOIN FETCH v.service s JOIN FETCH s.receveur JOIN FETCH v.recuPar
+            WHERE v.dateVersement >= :debut AND v.dateVersement < :fin ORDER BY v.dateVersement
+            """)
+    List<Versement> entre(@Param("debut") LocalDateTime debut, @Param("fin") LocalDateTime fin);
 }

@@ -106,6 +106,8 @@ Référence complète : `roadmap.md` §2 (règles R1–R10). Points structurants
 - **`ServiceReceveur`** : `OUVERT → CLOTURE → VERSE` (`/api/services-receveur`). Un receveur ne vend que si son service est `OUVERT` (`ServiceReceveurService.exigerServiceOuvert`) ; un seul service ouvert, et pas de nouveau service tant que le précédent n'est pas versé. Le caissier/admin peut clôturer à sa place.
 - **`Versement`** (`@Immutable`, un par service) : `montantAttendu` calculé (paiements du service hors billets annulés), `montantRemis` saisi par le caissier, `ecart = remis - attendu`, commentaire obligatoire si écart ≠ 0. Après `VERSE`, les billets du service ne sont plus annulables.
 - **Rapports** (`/api/rapports`) : `recettes?date=` (CAISSIER/ADMIN, par agent et par ligne, billets annulés), `ecarts?du=&au=` (ADMIN).
+- **Tableau de bord** (`GET /api/rapports/tableau-de-bord?date=`, ADMIN, `TableauDeBordService`) : une seule réponse agrégée (recettes et variation vs veille, trajets par statut et interrompus, fréquentation par ligne, taux de montées = montées / capacité — peut dépasser 100 % en urbain —, caisse, anomalies, flotte, tendance 7 jours). Le rendu est fait par le back-office Laravel.
+- **Exports CSV** (`GET /api/rapports/exports/{ventes|versements|validations}.csv?du=&au=`, ADMIN, 92 jours max) via `shared/web/Csv` : séparateur `;`, BOM UTF-8 (Excel FR), échappement RFC 4180, neutralisation des formules (injection CSV).
 
 ### Terrain hors ligne (domaine `terrain`, règle R10)
 

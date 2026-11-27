@@ -132,8 +132,8 @@ Livré avec un endpoint minimal d'interruption (`POST /api/trajets/{id}/interrom
 
 ### Phase 5 — Pilotage
 
-- [ ] Tableau de bord : recettes du jour par ligne et par agent, écarts de caisse, taux de remplissage par trajet, fréquentation abonnés, trajets interrompus — **M**
-- [ ] Export CSV des ventes, versements et validations — **S**
+- [x] Tableau de bord `GET /api/rapports/tableau-de-bord` : recettes (et variation vs veille), trajets par statut et interrompus, fréquentation par ligne (billets, abonnés, transferts), taux de montées par ligne et trajets les plus chargés, caisse (services à verser, écarts), anomalies, flotte, tendance 7 jours — **M**
+- [x] Export CSV des ventes, versements et validations (Excel FR, 92 jours max) — **S**
 
 ### Phase 6 — Mise en production du pilote
 
@@ -189,6 +189,7 @@ Phase 0 (enums, tests)
 - **Phase 1** : nouveaux endpoints `POST /api/billets/{id}/annuler`, `GET /api/billets/trajet/{id}`, `POST /api/trajets/{id}/interrompre`
 - **Phase 2** : le receveur doit ouvrir son service (`POST /api/services-receveur/ouvrir`) avant de vendre, sinon 400
 - **Phase 2** : nouveaux endpoints `/api/services-receveur` (en-cours, cloturer, versement, liste) et `/api/rapports` (recettes, ecarts)
+- **Phase 5** : nouveaux endpoints `GET /api/rapports/tableau-de-bord` et `GET /api/rapports/exports/{ventes|versements|validations}.csv` (à afficher / proposer en téléchargement dans le back-office)
 - **Phase 4** : réponses **paginées** (`{contenu, page, taille, totalElements, totalPages}`) pour `GET /api/admin/affectations`, `GET /api/auth/passagers`, `GET /api/titres-transport`
 - **Phase 4** : nouveaux endpoints `/api/chauffeur/trajets`, `/api/trajets/{id}/demarrer|terminer`, `PUT /api/admin/affectations/{id}`, `/a-reaffecter`, `PUT`/`PATCH` véhicules, `/api/lignes`, arrêts, suspensions
 - **Phase 3** : `BilletResponseDto` expose `qrCode` (signé) et `horsLigne` ; nouveaux endpoints `/api/admin/appareils`, `/api/sync/*`, `GET /api/titres-transport/{code}/qr`, `GET /api/rapports/anomalies`

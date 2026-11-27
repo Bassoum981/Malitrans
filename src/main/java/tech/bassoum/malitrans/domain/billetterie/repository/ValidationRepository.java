@@ -29,4 +29,24 @@ public interface ValidationRepository extends JpaRepository<Validation, Long> {
     boolean existsByBilletIdAndTypeAndIdNot(Long billetId, TypeValidation type, Long id);
 
     List<Validation> findByReferenceExterneAndBilletIsNull(String referenceExterne);
+
+    // Montées contrôlées des trajets d'une date, par ligne et par type : [ligneNumero, type, nombre]
+    @Query("""
+            SELECT l.numero, v.type, COUNT(v) FROM Validation v JOIN v.affectation a JOIN a.ligne l
+            WHERE a.date = :date GROUP BY l.numero, v.type
+            """)
+    List<Object[]> monteesParLigneEtType(@Param("date") java.time.LocalDate date);
+
+    // Nombre d'abonnés différents ayant voyagé sur les trajets d'une date
+    @Query("""
+            SELECT COUNT(DISTINCT v.titreTransport.id) FROM Validation v JOIN v.affectation a
+            WHERE a.date = :date AND v.type = tech.bassoum.malitrans.domain.billetterie.enums.TypeValidation.MONTEE_ABONNE
+            """)
+    long abonnesDistincts(@Param("date") java.time.LocalDate date);
+
+    @Query("""
+            SELECT v FROM Validation v JOIN FETCH v.affectation a JOIN FETCH a.ligne JOIN FETCH v.agent
+            WHERE v.dateValidation >= :debut AND v.dateValidation < :fin ORDER BY v.dateValidation
+            """)
+    List<Validation> pourExport(@Param("debut") java.time.LocalDateTime debut, @Param("fin") java.time.LocalDateTime fin);
 }

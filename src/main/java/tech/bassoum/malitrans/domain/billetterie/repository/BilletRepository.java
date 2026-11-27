@@ -48,4 +48,11 @@ public interface BilletRepository extends JpaRepository<Billet, Long> {
             """)
     List<Object[]> totalParStatut(@Param("debut") java.time.LocalDateTime debut, @Param("fin") java.time.LocalDateTime fin,
                                   @Param("statut") StatutBillet statut);
+
+    @Query("""
+            SELECT b FROM Billet b JOIN FETCH b.affectation a JOIN FETCH a.ligne JOIN FETCH a.vehicule
+            JOIN FETCH b.paiement p LEFT JOIN FETCH b.vendeur LEFT JOIN FETCH p.service
+            WHERE b.dateEmission >= :debut AND b.dateEmission < :fin ORDER BY b.dateEmission
+            """)
+    List<Billet> pourExport(@Param("debut") java.time.LocalDateTime debut, @Param("fin") java.time.LocalDateTime fin);
 }

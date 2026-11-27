@@ -26,4 +26,6 @@ public interface ServiceReceveurRepository extends JpaRepository<ServiceReceveur
             """)
     List<ServiceReceveur> servicesCouvrant(@org.springframework.data.repository.query.Param("receveurId") Long receveurId,
                                            @org.springframework.data.repository.query.Param("instant") java.time.LocalDateTime instant);
+
+    long countByStatut(StatutService statut);
 }

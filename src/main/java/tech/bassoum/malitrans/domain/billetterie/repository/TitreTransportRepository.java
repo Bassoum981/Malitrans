@@ -28,4 +28,11 @@ public interface TitreTransportRepository extends JpaRepository<TitreTransport, 
     );
 
     List<TitreTransport> findByStatut(StatutTitreTransport statut);
+
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT t FROM TitreTransport t JOIN FETCH t.paiement p JOIN FETCH t.passager LEFT JOIN FETCH p.encaissePar
+            WHERE p.date >= :debut AND p.date < :fin ORDER BY p.date
+            """)
+    List<TitreTransport> vendusEntre(@org.springframework.data.repository.query.Param("debut") LocalDateTime debut,
+                                     @org.springframework.data.repository.query.Param("fin") LocalDateTime fin);
 }
