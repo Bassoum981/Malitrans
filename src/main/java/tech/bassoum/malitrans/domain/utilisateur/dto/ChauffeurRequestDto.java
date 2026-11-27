@@ -1,5 +1,7 @@
 package tech.bassoum.malitrans.domain.utilisateur.dto;
 
+import tech.bassoum.malitrans.shared.validation.ValidationCreation;
+
 import jakarta.validation.constraints.*;
 import lombok.Data;
 import java.time.LocalDate;
@@ -21,7 +23,7 @@ public class ChauffeurRequestDto {
     @NotBlank(message = "Le téléphone est obligatoire")
     private String telephone;
 
-    @NotBlank(message = "Le mot de passe est obligatoire")
+    @NotBlank(groups = ValidationCreation.class, message = "Le mot de passe est obligatoire")
     @Size(min = 6, message = "Le mot de passe doit contenir au moins 6 caractères")
     private String motDePasse;
 

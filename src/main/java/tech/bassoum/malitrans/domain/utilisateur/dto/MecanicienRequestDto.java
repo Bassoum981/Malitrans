@@ -1,5 +1,7 @@
 package tech.bassoum.malitrans.domain.utilisateur.dto;
 
+import tech.bassoum.malitrans.shared.validation.ValidationCreation;
+
 import jakarta.validation.constraints.*;
 import lombok.Data;
 import java.time.LocalDate;
@@ -10,7 +12,7 @@ public class MecanicienRequestDto {
     @NotBlank(message = "Le prénom est obligatoire") private String prenom;
     @NotBlank(message = "L'email est obligatoire") @Email(message = "Format d'email invalide") private String email;
     @NotBlank(message = "Le téléphone est obligatoire") private String telephone;
-    @NotBlank(message = "Le mot de passe est obligatoire") @Size(min = 6, message = "Au moins 6 caractères") private String motDePasse;
+    @NotBlank(groups = ValidationCreation.class, message = "Le mot de passe est obligatoire") @Size(min = 6, message = "Au moins 6 caractères") private String motDePasse;
 
     @NotBlank(message = "Le matricule est obligatoire") private String matricule;
     private LocalDate dateEmbauche;

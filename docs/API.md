@@ -309,7 +309,8 @@ Six types, même structure : `/api/admin/employes/{type}` avec `{type}` ∈ `cha
 
 | Champ | Obligatoire | Remarque |
 | :--- | :---: | :--- |
-| `nom`, `prenom`, `email`, `telephone`, `motDePasse` | ✔ | email unique tous comptes confondus |
+| `nom`, `prenom`, `email`, `telephone` | ✔ | email unique tous comptes confondus |
+| `motDePasse` | ✔ création | ≥ 6 caractères. **Facultatif en modification (PUT)** : absent ou vide, le mot de passe actuel est conservé |
 | `matricule` | ✔ (sauf contrôleurs) | |
 | `dateEmbauche`, `service` | | `dateEmbauche` au format date |
 | `salaire` | ✔ chauffeurs, caissiers, mécaniciens | > 0 |

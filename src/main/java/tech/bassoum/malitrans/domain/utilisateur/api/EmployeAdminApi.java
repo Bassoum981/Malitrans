@@ -1,6 +1,9 @@
 package tech.bassoum.malitrans.domain.utilisateur.api;
 
 import jakarta.validation.Valid;
+import jakarta.validation.groups.Default;
+import org.springframework.validation.annotation.Validated;
+import tech.bassoum.malitrans.shared.validation.ValidationCreation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,7 +31,7 @@ public class EmployeAdminApi {
     // ==========================================
     @PostMapping("/chauffeurs")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
-    public ResponseEntity<ChauffeurResponseDto> creerChauffeur(@Valid @RequestBody ChauffeurRequestDto requestDto) {
+    public ResponseEntity<ChauffeurResponseDto> creerChauffeur(@Validated({Default.class, ValidationCreation.class}) @RequestBody ChauffeurRequestDto requestDto) {
         return new ResponseEntity<>(chauffeurService.creerChauffeur(requestDto), HttpStatus.CREATED);
     }
 
@@ -63,7 +66,7 @@ public class EmployeAdminApi {
     // ==========================================
     @PostMapping("/caissiers")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<CaissierResponseDto> creerCaissier(@Valid @RequestBody CaissierRequestDto requestDto) {
+    public ResponseEntity<CaissierResponseDto> creerCaissier(@Validated({Default.class, ValidationCreation.class}) @RequestBody CaissierRequestDto requestDto) {
         return new ResponseEntity<>(caissierService.creerCaissier(requestDto), HttpStatus.CREATED);
     }
 
@@ -98,7 +101,7 @@ public class EmployeAdminApi {
     // ==========================================
     @PostMapping("/mecaniciens")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<MecanicienResponseDto> creerMecanicien(@Valid @RequestBody MecanicienRequestDto requestDto) {
+    public ResponseEntity<MecanicienResponseDto> creerMecanicien(@Validated({Default.class, ValidationCreation.class}) @RequestBody MecanicienRequestDto requestDto) {
         return new ResponseEntity<>(mecanicienService.creerMecanicien(requestDto), HttpStatus.CREATED);
     }
 
@@ -133,7 +136,7 @@ public class EmployeAdminApi {
     // ==========================================
     @PostMapping("/responsables-flotte")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ResponsableFlotteResponseDto> creerResponsableFlotte(@Valid @RequestBody ResponsableFlotteRequestDto requestDto) {
+    public ResponseEntity<ResponsableFlotteResponseDto> creerResponsableFlotte(@Validated({Default.class, ValidationCreation.class}) @RequestBody ResponsableFlotteRequestDto requestDto) {
         return new ResponseEntity<>(responsableFlotteService.creerResponsableFlotte(requestDto), HttpStatus.CREATED);
     }
 
@@ -168,7 +171,7 @@ public class EmployeAdminApi {
     // ==========================================
     @PostMapping("/agents-exploitation")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<AgentExploitationResponseDto> creerAgentExploitation(@Valid @RequestBody AgentExploitationRequestDto requestDto) {
+    public ResponseEntity<AgentExploitationResponseDto> creerAgentExploitation(@Validated({Default.class, ValidationCreation.class}) @RequestBody AgentExploitationRequestDto requestDto) {
         return new ResponseEntity<>(agentExploitationService.creerAgentExploitation(requestDto), HttpStatus.CREATED);
     }
 
@@ -201,7 +204,7 @@ public class EmployeAdminApi {
     // ==========================================
     @PostMapping("/controleurs")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ControleurResponseDto> creerControleur(@Valid @RequestBody ControleurRequestDto requestDto) {
+    public ResponseEntity<ControleurResponseDto> creerControleur(@Validated({Default.class, ValidationCreation.class}) @RequestBody ControleurRequestDto requestDto) {
         return new ResponseEntity<>(controleurService.creerControleur(requestDto), HttpStatus.CREATED);
     }
 

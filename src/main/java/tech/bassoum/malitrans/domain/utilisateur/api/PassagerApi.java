@@ -1,6 +1,9 @@
 package tech.bassoum.malitrans.domain.utilisateur.api;
 
 import jakarta.validation.Valid;
+import jakarta.validation.groups.Default;
+import org.springframework.validation.annotation.Validated;
+import tech.bassoum.malitrans.shared.validation.ValidationCreation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,7 +29,7 @@ public class PassagerApi {
     private final AccesService accesService;
 
     @PostMapping("/inscription")
-    public ResponseEntity<PassagerResponseDto> inscrire(@Valid @RequestBody PassagerRequestDto requestDto) {
+    public ResponseEntity<PassagerResponseDto> inscrire(@Validated({Default.class, ValidationCreation.class}) @RequestBody PassagerRequestDto requestDto) {
         PassagerResponseDto nouveauPassager = passagerService.inscrirePassager(requestDto);
         return new ResponseEntity<>(nouveauPassager, HttpStatus.CREATED);
     }

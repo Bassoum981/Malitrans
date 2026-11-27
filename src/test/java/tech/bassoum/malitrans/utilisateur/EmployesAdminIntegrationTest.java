@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * CRUD des six types d'employés (/api/admin/employes/{type}), même scénario pour chacun :
- * création, doublon d'email, validation, lecture, liste, modification, suppression, accès réservé à l'admin.
+ * création, doublon d'email, validation, lecture, liste, modification (avec et sans mot de passe), suppression, accès réservé à l'admin.
  */
 class EmployesAdminIntegrationTest extends AbstractIntegrationTest {
 
@@ -67,9 +67,21 @@ class EmployesAdminIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.prenom").value("Fatoumata"));
 
+        // Mot de passe facultatif en modification (conservé), obligatoire en création
+        put(base + "/" + id, sansMotDePasse(corps.apply(new String[]{"Mariam", email, "MAT-" + suffixe})), admin)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.prenom").value("Mariam"));
+        post(base, sansMotDePasse(corps.apply(new String[]{"Awa", "x" + email, "MAT3-" + suffixe})), admin)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.validationErrors.motDePasse").value("Le mot de passe est obligatoire"));
+
         delete(base + "/" + id, admin).andExpect(status().isNoContent());
         get(base + "/" + id, admin).andExpect(status().isNotFound());
 
         get(base, creerAgentExploitation()).andExpect(status().isForbidden());
+    }
+
+    private static String sansMotDePasse(String json) {
+        return json.replace("\"motDePasse\":\"Secret123!\",", "");
     }
 }
