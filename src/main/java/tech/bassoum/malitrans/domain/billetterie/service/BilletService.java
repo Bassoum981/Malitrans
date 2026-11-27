@@ -25,6 +25,7 @@ import tech.bassoum.malitrans.domain.utilisateur.repository.PassagerRepository;
 import tech.bassoum.malitrans.shared.exception.BusinessException;
 import tech.bassoum.malitrans.shared.exception.ResourceNotFoundException;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
@@ -41,6 +42,7 @@ public class BilletService {
 
     public static final String MODE_PAIEMENT_ESPECES = "ESPECES";
 
+    private final Clock clock;
     private final BilletRepository billetRepository;
     private final ValidationRepository validationRepository;
     private final PassagerRepository passagerRepository;
@@ -64,7 +66,7 @@ public class BilletService {
         // R2 : vente uniquement pendant la fenêtre de montée. R5 : aucun blocage sur la capacité.
         horaireTrajetService.verifierMonteeOuverte(trajet);
 
-        LocalDateTime maintenant = LocalDateTime.now();
+        LocalDateTime maintenant = LocalDateTime.now(clock);
         Paiement paiement = paiementRepository.save(Paiement.builder()
                 .montant(trajet.getLigne().getTarif())
                 .date(maintenant)
@@ -113,7 +115,7 @@ public class BilletService {
 
         validationRepository.save(Validation.builder()
                 .type(TypeValidation.TRANSFERT_BILLET)
-                .dateValidation(LocalDateTime.now())
+                .dateValidation(LocalDateTime.now(clock))
                 .affectation(trajetControle)
                 .agent(agent)
                 .billet(billet)
@@ -138,7 +140,7 @@ public class BilletService {
 
         billet.setStatut(StatutBillet.ANNULE);
         billet.setMotifAnnulation(motif.trim());
-        billet.setDateAnnulation(LocalDateTime.now());
+        billet.setDateAnnulation(LocalDateTime.now(clock));
         billet.setAnnulePar(auteur);
         return mapToResponse(billetRepository.save(billet));
     }

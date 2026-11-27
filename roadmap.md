@@ -83,7 +83,7 @@ Légende taille : **S** ≈ 1–2 j · **M** ≈ 3–5 j · **L** ≈ 1–2 sema
 - [x] `GET /api/trajets` (recherche apps, places restantes)
 - [ ] **Enums** pour les statuts `String` (`Affectation.statut`, `Paiement.statut`, `Panne.gravite/etat`, `Maintenance.type`) — **M**
 - [ ] **Montants en `Long`** (FCFA, pas de centimes) au lieu de `Double` — inclus ci-dessus
-- [ ] **Tests d'intégration** Testcontainers MySQL sur les flux critiques — **M**
+- [x] **Tests d'intégration** Testcontainers MySQL sur les flux critiques (29 tests : sécurité, vente à bord, contrôle/transfert, abonnements, trajets) — **M**
 - [ ] Profils `dev` / `prod`, configuration CORS explicite — **S**
 
 > Sans Flyway, le schéma reste géré par `ddl-auto=update` : toute suppression de colonne/table, changement de type ou de valeur d'enum est livré avec son **script SQL manuel**.

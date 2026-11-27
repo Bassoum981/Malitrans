@@ -26,7 +26,9 @@ Toute modification de contrat (DTO, route, statut HTTP) impacte ces clients : la
 ```
 
 - Prérequis : Java 21, MySQL sur `localhost:3306` avec la base `malitrans_db` (identifiants dans `src/main/resources/application.properties`).
-- Le seul test existant (`MalitransApplicationTests.contextLoads`) démarre le contexte complet : il **échoue sans MySQL**.
+- **Tests** : tests d'intégration sur un MySQL éphémère **Testcontainers** (Docker requis, pas besoin du MySQL local). Classes `*IntegrationTest` héritant de `support/AbstractIntegrationTest` (contexte complet + MockMvc, rollback par test, helpers `creerControleur()`, `creerTrajet(...)`, `post(url, json, utilisateur)`…).
+- **Heure** : les services métier utilisent le bean `Clock` (`HorlogeConfig`), jamais `LocalDateTime.now()` sans argument. En test, l'horloge est figée au `JOUR` de référence (15/01/2030, 10:00) et réglable via `maintenant(h, m)`.
+- Après suppression d'une classe, faire `./mvnw clean ...` : un `.class` résiduel dans `target/` fait échouer le démarrage du contexte.
 - Swagger UI : `http://localhost:8080/swagger-ui.html` (OpenAPI : `/v3/api-docs`).
 - Schéma géré par `spring.jpa.hibernate.ddl-auto=update` : pas de Flyway/Liquibase, les entités JPA *sont* le schéma. Diagramme de référence : `StrucutureDB.png`.
 - Au démarrage, `AdminInitializer` crée l'admin par défaut `admin@malitrans.ml` s'il n'existe pas (compte de dev local, voulu).

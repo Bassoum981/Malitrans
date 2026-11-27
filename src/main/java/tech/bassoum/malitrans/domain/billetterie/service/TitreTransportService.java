@@ -24,6 +24,7 @@ import tech.bassoum.malitrans.domain.paiement.repository.PaiementRepository;
 import tech.bassoum.malitrans.domain.utilisateur.model.Passager;
 import tech.bassoum.malitrans.domain.utilisateur.repository.PassagerRepository;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
@@ -33,6 +34,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class TitreTransportService {
 
+    private final Clock clock;
     private final TitreTransportRepository titreRepository;
     private final PassagerRepository passagerRepository;
     private final PaiementRepository paiementRepository;
@@ -47,7 +49,7 @@ public class TitreTransportService {
                 .orElseThrow(() -> new ResourceNotFoundException("Passager introuvable avec l'ID : " + request.passagerId()));
 
         ConfigurationAbonnement config = configurationService.getConfigurationActive();
-        LocalDateTime maintenant = LocalDateTime.now();
+        LocalDateTime maintenant = LocalDateTime.now(clock);
 
         // Si le passager a déjà un titre ACTIF non expiré, on prolonge à partir de sa dateFin
         LocalDateTime dateDebut = titreRepository
@@ -100,7 +102,7 @@ public class TitreTransportService {
         TitreTransport titre = titreRepository.findByCodeTitre(codeTitre)
                 .orElseThrow(() -> new ResourceNotFoundException("Titre de transport introuvable : " + codeTitre));
 
-        LocalDateTime maintenant = LocalDateTime.now();
+        LocalDateTime maintenant = LocalDateTime.now(clock);
 
         if (titre.getStatut() == StatutTitreTransport.SUSPENDU) {
             throw new BusinessException("Titre de transport suspendu.");
@@ -153,7 +155,7 @@ public class TitreTransportService {
     }
 
     private TitreTransportResponseDto mapToResponse(TitreTransport t) {
-        LocalDateTime maintenant = LocalDateTime.now();
+        LocalDateTime maintenant = LocalDateTime.now(clock);
         boolean estValide = t.getStatut() == StatutTitreTransport.ACTIF
                 && !maintenant.isBefore(t.getDateDebut())
                 && !maintenant.isAfter(t.getDateFin());

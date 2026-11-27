@@ -1,10 +1,9 @@
 package tech.bassoum.malitrans;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import tech.bassoum.malitrans.support.AbstractIntegrationTest;
 
-@SpringBootTest
-class MalitransApplicationTests {
+class MalitransApplicationTests extends AbstractIntegrationTest {
 
 	@Test
 	void contextLoads() {
