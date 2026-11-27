@@ -63,6 +63,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/admin/lignes/**", "/api/admin/affectations/**")
                                 .hasAnyRole("ADMIN", "AGENT_EXPLOITATION")
 
+                        // --- Recherche de trajets (apps usager, guichet, contrôleur) ---
+                        .requestMatchers(HttpMethod.GET, "/api/trajets/**").authenticated()
+
                         // --- Billetterie ---
                         .requestMatchers("/api/billets/controler/**", "/api/titres-transport/controler/**")
                                 .hasAnyRole("CONTROLEUR", "ADMIN")

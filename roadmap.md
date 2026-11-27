@@ -57,23 +57,24 @@ Légende taille : **S** ≈ 1–2 j · **M** ≈ 3–5 j · **L** ≈ 1–2 sema
 - [x] Exceptions métier (`ResourceNotFoundException` 404, `BusinessException` 400) et handler global
 - [x] Suppression du siège, contrôle de capacité avec verrou pessimiste
 - [x] Cohérence des trajets (horaires, chevauchements chauffeur/bus, bus indisponible, vente sur trajet terminé)
-- [ ] **Flyway** : script `V1` depuis le schéma actuel, passage à `ddl-auto=validate` — **S**
 - [ ] **Enums** pour les statuts `String` (`Affectation.statut`, `Paiement.statut`, `Panne.gravite/etat`, `Maintenance.type`) — **M**
 - [ ] **Montants en `Long`** (FCFA, pas de centimes) au lieu de `Double` — inclus ci-dessus
 - [ ] **Tests d'intégration** Testcontainers MySQL : achat, capacité, contrôle, droits d'accès — **M**
 - [ ] Profils `dev` / `prod`, configuration CORS explicite — **S**
 
-**Livrable** : schéma versionné, filet de tests sur les flux critiques.
+**Livrable** : filet de tests sur les flux critiques.
+
+> Sans Flyway, le schéma reste géré par `ddl-auto=update` : toute suppression de colonne/table ou changement de type (ex. statut `String` → enum) nécessite un script SQL manuel fourni avec le changement.
 
 ### Phase 1 — Compléter les parcours cœur
 
 **Passager — trouver son trajet**
-- [ ] `GET /api/trajets?ligneId=&date=&aVenir=true` (route de lecture apps, hors `/api/admin`) — **S**
+- [x] `GET /api/trajets?ligneId=&date=&aVenir=true` (route de lecture apps, hors `/api/admin`, avec places restantes) — **S**
 - [ ] `GET /api/lignes/{id}` avec arrêts ordonnés + API CRUD des arrêts (admin) — **M**
 - [ ] Pagination de toutes les listes — **S**
 
 **Contrôleur — contrôler le bon trajet**
-- [ ] Le scan reçoit l'`affectationId` du bus du contrôleur ; refus d'un billet d'un autre trajet — **S**
+- [x] Le scan reçoit l'`affectationId` du bus du contrôleur ; refus d'un billet d'un autre trajet — **S**
 - [ ] Entité **`Validation`** (qui, quoi, quel trajet, quand) pour billets **et** abonnés — **M**
 
 **Exploitation — cycle de vie d'un trajet**
@@ -109,6 +110,7 @@ Légende taille : **S** ≈ 1–2 j · **M** ≈ 3–5 j · **L** ≈ 1–2 sema
 
 ### Phase 5 — Mise en production du pilote
 
+- [ ] **Flyway** (reporté depuis la phase 0) : script `V1` depuis le schéma final, passage à `ddl-auto=validate` — **S**
 - [ ] Dockerfile, healthcheck, déploiement Coolify, HTTPS — **S**
 - [ ] **Secrets en variables d'environnement** (JWT, MySQL, clé de signature QR, clés agrégateur) — **S**
 - [ ] Restreindre Actuator (`management.endpoints.web.exposure.include=*` expose tout aujourd'hui) — **S**
@@ -121,12 +123,12 @@ Légende taille : **S** ≈ 1–2 j · **M** ≈ 3–5 j · **L** ≈ 1–2 sema
 ## 5. Ordre et dépendances
 
 ```text
-Phase 0 (Flyway, enums, tests)
+Phase 0 (enums, tests)
    └─> Phase 1 (parcours) ──┬─> Phase 2 (paiement) ──┐
-                            └─> Phase 3 (QR offline) ─┴─> Phase 4 (pilotage) ─> Phase 5 (prod)
+                            └─> Phase 3 (QR offline) ─┴─> Phase 4 (pilotage) ─> Phase 5 (prod + Flyway)
 ```
 
-- **Flyway en premier** : les phases 1 à 3 modifient le schéma.
+- **Flyway reporté à la mise en prod** : en développement, `ddl-auto=update` + SQL manuel quand nécessaire.
 - Phases 2 et 3 parallélisables.
 - **Chemin critique : le mobile money.** Contrat agrégateur et accès sandbox = délais externes, à lancer dès maintenant.
 - Estimation globale backend : **6 à 9 semaines** pour un dev seul (dépend surtout du mobile money et du temps passé sur les apps).
@@ -149,6 +151,8 @@ Phase 0 (Flyway, enums, tests)
 - Erreurs : 404 (introuvable), 400 (règle métier, ex. « bus complet », « trajet terminé »), 401 (login), 403 (droits) au lieu de 500
 - Création de trajet : `heureDebut` et `heureFin` obligatoires
 - Routes `GET/PUT/DELETE /api/auth/passagers/{id}` désormais protégées par token
+- Scan billet : `POST /api/billets/controler/{numeroBillet}?affectationId=` — paramètre **obligatoire** (400 sinon)
+- Nouvelle route `GET /api/trajets` pour les apps (à utiliser à la place de `/api/admin/affectations`)
 
 ---
 

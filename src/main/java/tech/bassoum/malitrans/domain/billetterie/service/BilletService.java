@@ -28,10 +28,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class BilletService {
 
-    // Statuts qui occupent une place dans le bus (ANNULE libère la place)
-    private static final List<StatutBillet> STATUTS_OCCUPANT_UNE_PLACE =
-            List.of(StatutBillet.RESERVE, StatutBillet.VALIDE, StatutBillet.UTILISE);
-
     private final BilletRepository billetRepository;
     private final PassagerRepository passagerRepository;
     private final AffectationRepository affectationRepository;
@@ -91,7 +87,11 @@ public class BilletService {
     }
 
     @Transactional
-    public BilletResponseDto validerEmbarquement(String numeroBillet) {
+    public BilletResponseDto validerEmbarquement(String numeroBillet, Long affectationIdControle) {
+        if (!affectationRepository.existsById(affectationIdControle)) {
+            throw new ResourceNotFoundException("Trajet du contrôleur introuvable avec l'ID : " + affectationIdControle);
+        }
+
         Billet billet = billetRepository.findByNumeroBillet(numeroBillet)
                 .orElseThrow(() -> new ResourceNotFoundException("Billet invalide ou introuvable : " + numeroBillet));
 
@@ -105,6 +105,14 @@ public class BilletService {
 
         if (billet.getStatut() != StatutBillet.VALIDE) {
             throw new BusinessException("Ce billet n'est pas encore payé/validé.");
+        }
+
+        // Un billet n'est valable que pour le trajet sur lequel il a été vendu
+        Affectation trajetDuBillet = billet.getAffectation();
+        if (!trajetDuBillet.getId().equals(affectationIdControle)) {
+            String ligne = trajetDuBillet.getLigne() != null ? trajetDuBillet.getLigne().getNumero() : "?";
+            throw new BusinessException("Billet non valable sur ce trajet : il a été émis pour la ligne " + ligne
+                    + " le " + trajetDuBillet.getDate() + " à " + trajetDuBillet.getHeureDebut() + ".");
         }
 
         billet.setStatut(StatutBillet.UTILISE);
@@ -167,7 +175,7 @@ public class BilletService {
         }
 
         long placesOccupees = billetRepository.countByAffectationIdAndStatutIn(
-                affectation.getId(), STATUTS_OCCUPANT_UNE_PLACE);
+                affectation.getId(), StatutBillet.OCCUPANT_UNE_PLACE);
 
         if (placesOccupees >= capaciteTotale) {
             throw new BusinessException("Ce bus est complet pour ce trajet ("

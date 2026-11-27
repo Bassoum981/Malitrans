@@ -39,9 +39,11 @@ public class BilletApi {
         return ResponseEntity.ok(billetService.getBilletsByPassager(passagerId));
     }
 
-    // Endpoint appelé lors du scan du QR Code par le contrôleur à bord
+    // Scan du QR Code par le contrôleur à bord : affectationId = trajet (bus) sur lequel il se trouve
+    // Ex : POST /api/billets/controler/MLT-2026-AB12CD34?affectationId=42
     @PostMapping("/controler/{numeroBillet}")
-    public ResponseEntity<BilletResponseDto> controlerBillet(@PathVariable String numeroBillet) {
-        return ResponseEntity.ok(billetService.validerEmbarquement(numeroBillet));
+    public ResponseEntity<BilletResponseDto> controlerBillet(@PathVariable String numeroBillet,
+                                                             @RequestParam Long affectationId) {
+        return ResponseEntity.ok(billetService.validerEmbarquement(numeroBillet, affectationId));
     }
 }
