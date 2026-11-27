@@ -82,6 +82,20 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/configurations-abonnement/**").authenticated()
                         .requestMatchers("/api/configurations-abonnement/**").hasRole("ADMIN")
 
+                        // --- Cash traçable (R8) : services des receveurs et versements ---
+                        .requestMatchers(HttpMethod.POST, "/api/services-receveur/ouvrir").hasRole("CONTROLEUR")
+                        .requestMatchers(HttpMethod.GET, "/api/services-receveur/en-cours").hasRole("CONTROLEUR")
+                        .requestMatchers(HttpMethod.POST, "/api/services-receveur/*/cloturer")
+                                .hasAnyRole("CONTROLEUR", "CAISSIER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/services-receveur/*/versement").hasAnyRole("CAISSIER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/services-receveur/*")
+                                .hasAnyRole("CONTROLEUR", "CAISSIER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/services-receveur").hasAnyRole("CAISSIER", "ADMIN")
+
+                        // --- Rapports ---
+                        .requestMatchers(HttpMethod.GET, "/api/rapports/recettes").hasAnyRole("CAISSIER", "ADMIN")
+                        .requestMatchers("/api/rapports/**").hasRole("ADMIN")
+
                         // --- Tout le reste exige un token valide ---
                         .anyRequest().authenticated()
                 )

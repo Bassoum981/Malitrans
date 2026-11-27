@@ -16,7 +16,12 @@ import tech.bassoum.malitrans.domain.exploitation.enums.StatutTrajet;
 import tech.bassoum.malitrans.domain.exploitation.model.Affectation;
 import tech.bassoum.malitrans.domain.exploitation.repository.AffectationRepository;
 import tech.bassoum.malitrans.domain.exploitation.service.HoraireTrajetService;
+import tech.bassoum.malitrans.domain.paiement.enums.ModePaiement;
+import tech.bassoum.malitrans.domain.paiement.enums.StatutPaiement;
+import tech.bassoum.malitrans.domain.paiement.enums.StatutService;
 import tech.bassoum.malitrans.domain.paiement.enums.TypePaiement;
+import tech.bassoum.malitrans.domain.paiement.model.ServiceReceveur;
+import tech.bassoum.malitrans.domain.paiement.service.ServiceReceveurService;
 import tech.bassoum.malitrans.domain.paiement.model.Paiement;
 import tech.bassoum.malitrans.domain.paiement.repository.PaiementRepository;
 import tech.bassoum.malitrans.domain.utilisateur.model.Passager;
@@ -40,8 +45,6 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class BilletService {
 
-    public static final String MODE_PAIEMENT_ESPECES = "ESPECES";
-
     private final Clock clock;
     private final BilletRepository billetRepository;
     private final ValidationRepository validationRepository;
@@ -49,6 +52,7 @@ public class BilletService {
     private final AffectationRepository affectationRepository;
     private final PaiementRepository paiementRepository;
     private final HoraireTrajetService horaireTrajetService;
+    private final ServiceReceveurService serviceReceveurService;
 
     @Transactional
     public BilletResponseDto vendreABord(AchatBilletRequestDto request, Utilisateur vendeur) {
@@ -66,15 +70,20 @@ public class BilletService {
         // R2 : vente uniquement pendant la fenêtre de montée. R5 : aucun blocage sur la capacité.
         horaireTrajetService.verifierMonteeOuverte(trajet);
 
+        // R8 : toute vente est rattachée au service ouvert du receveur (traçabilité des espèces)
+        ServiceReceveur service = serviceReceveurService.exigerServiceOuvert(vendeur);
+
         LocalDateTime maintenant = LocalDateTime.now(clock);
         Paiement paiement = paiementRepository.save(Paiement.builder()
                 .montant(trajet.getLigne().getTarif())
                 .date(maintenant)
-                .modePaiement(MODE_PAIEMENT_ESPECES)
+                .modePaiement(ModePaiement.ESPECES)
                 .reference("PAY-" + codeAleatoire())
-                .statut("Réussi")
+                .statut(StatutPaiement.ENCAISSE)
                 .typePaiement(TypePaiement.BILLET)
                 .passager(passager)
+                .encaissePar(vendeur)
+                .service(service)
                 .build());
 
         Billet billet = Billet.builder()
@@ -136,6 +145,13 @@ public class BilletService {
 
         if (billet.getStatut() == StatutBillet.ANNULE) {
             throw new BusinessException("Ce billet est déjà annulé.");
+        }
+
+        // Une fois les espèces du service versées et comptées, la caisse est figée
+        Paiement paiement = billet.getPaiement();
+        if (paiement != null && paiement.getService() != null
+                && paiement.getService().getStatut() == StatutService.VERSE) {
+            throw new BusinessException("Impossible d'annuler : les espèces de ce service ont déjà été versées.");
         }
 
         billet.setStatut(StatutBillet.ANNULE);
@@ -206,7 +222,7 @@ public class BilletService {
                 b.getDateEmission(),
                 b.getStatut(),
                 b.getPaiement() != null ? b.getPaiement().getMontant() : 0.0,
-                b.getPaiement() != null ? b.getPaiement().getModePaiement() : null,
+                b.getPaiement() != null ? b.getPaiement().getModePaiement().name() : null,
                 b.getPaiement() != null ? b.getPaiement().getReference() : null,
                 b.getPassager() != null ? b.getPassager().getId() : null,
                 nomComplet,

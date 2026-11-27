@@ -51,7 +51,8 @@ tech.bassoum.malitrans/
     ├── vehicule/      # Véhicules (capacités assise/debout), dépôts
     ├── exploitation/  # Lignes, arrêts, affectations (véhicule + chauffeur + ligne + créneau)
     ├── billetterie/   # Billets ponctuels, titres de transport (abonnements), configurations d'abonnement
-    ├── paiement/      # Paiements (BILLET / abonnement), pas encore d'API propre
+    ├── paiement/      # Paiements immuables, services des receveurs, versements
+    ├── rapport/       # Recettes du jour, écarts de caisse (lecture seule, croise billetterie et paiement)
     └── maintenance/   # Pannes, maintenances (modèles uniquement)
 ```
 
@@ -73,7 +74,7 @@ Chaque domaine suit `api/` (contrôleurs `XxxApi`) → `service/` (`@Transaction
 
 Référence complète : `roadmap.md` §2 (règles R1–R10). Points structurants pour le code :
 
-- **Paiement en espèces uniquement** (`BilletService.MODE_PAIEMENT_ESPECES`), mobile money hors MVP.
+- **Paiement en espèces uniquement** (`ModePaiement.ESPECES`), mobile money hors MVP.
 - **Le contrôleur (`ROLE_CONTROLEUR`) est le receveur** : il vend les billets à bord et scanne les abonnements. Le passager n'achète rien via l'API.
 - **Abonnements vendus en agence** par le caissier (`ROLE_CAISSIER`).
 - Fenêtre de montée centralisée dans `HoraireTrajetService.verifierMonteeOuverte` : de `heureDebut - malitrans.billetterie.tolerance-avant-depart-minutes` à `heureFin`, hors trajets `TERMINE`/`INTERROMPU`. Toute règle « pendant le trajet » doit passer par ce service.
@@ -92,6 +93,13 @@ Référence complète : `roadmap.md` §2 (règles R1–R10). Points structurants
 - **Annulation** (`POST /api/billets/{id}/annuler`, CAISSIER/ADMIN) : contre-écriture avec motif, auteur et date ; un billet n'est **jamais supprimé**.
 - **TitreTransport** (abonnement) : vendu/renouvelé par le caissier (`POST /api/titres-transport/souscrire`), rattaché à un `Passager`, code `PASS-...`, `montantPaye` figé. Scan (`POST /api/titres-transport/controler/{code}?affectationId=`) : vérifie statut et période, enregistre une `Validation` `MONTEE_ABONNE` ; refusé si déjà présenté sur ce trajet (anti-partage).
 - **`Validation`** : trace des montées contrôlées (abonnés, transferts), base de la fréquentation.
+
+### Cash traçable (domaine `paiement`)
+
+- **`Paiement` est `@Immutable`** (Hibernate ignore toute mise à jour) : agent encaisseur (`encaissePar`), `service` du receveur (null pour un abonnement en agence), `ModePaiement`, `StatutPaiement.ENCAISSE`. Une erreur se corrige en annulant le **billet**, jamais le paiement.
+- **`ServiceReceveur`** : `OUVERT → CLOTURE → VERSE` (`/api/services-receveur`). Un receveur ne vend que si son service est `OUVERT` (`ServiceReceveurService.exigerServiceOuvert`) ; un seul service ouvert, et pas de nouveau service tant que le précédent n'est pas versé. Le caissier/admin peut clôturer à sa place.
+- **`Versement`** (`@Immutable`, un par service) : `montantAttendu` calculé (paiements du service hors billets annulés), `montantRemis` saisi par le caissier, `ecart = remis - attendu`, commentaire obligatoire si écart ≠ 0. Après `VERSE`, les billets du service ne sont plus annulables.
+- **Rapports** (`/api/rapports`) : `recettes?date=` (CAISSIER/ADMIN, par agent et par ligne, billets annulés), `ecarts?du=&au=` (ADMIN).
 
 ### Gestion des erreurs
 

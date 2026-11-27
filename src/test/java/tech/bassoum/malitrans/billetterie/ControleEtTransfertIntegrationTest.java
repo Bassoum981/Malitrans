@@ -23,8 +23,8 @@ class ControleEtTransfertIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void scenario() throws Exception {
-        receveurBus1 = creerControleur();
-        receveurBus2 = creerControleur();
+        receveurBus1 = creerReceveurEnService();
+        receveurBus2 = creerReceveurEnService();
         ligne = creerLigne(300);
         trajet1015 = creerTrajet(ligne, creerVehicule(30, 20), creerChauffeur(), "10:15", "11:15");
         trajet1030 = creerTrajet(ligne, creerVehicule(30, 20), creerChauffeur(), "10:30", "11:30");

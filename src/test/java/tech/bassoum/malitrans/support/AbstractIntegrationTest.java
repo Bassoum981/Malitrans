@@ -23,6 +23,9 @@ import tech.bassoum.malitrans.domain.exploitation.model.Affectation;
 import tech.bassoum.malitrans.domain.exploitation.model.Ligne;
 import tech.bassoum.malitrans.domain.exploitation.repository.AffectationRepository;
 import tech.bassoum.malitrans.domain.exploitation.repository.LigneRepository;
+import tech.bassoum.malitrans.domain.paiement.enums.StatutService;
+import tech.bassoum.malitrans.domain.paiement.model.ServiceReceveur;
+import tech.bassoum.malitrans.domain.paiement.repository.ServiceReceveurRepository;
 import tech.bassoum.malitrans.domain.utilisateur.enums.RoleUtilisateur;
 import tech.bassoum.malitrans.domain.utilisateur.enums.StatutUtilisateur;
 import tech.bassoum.malitrans.domain.utilisateur.model.*;
@@ -70,6 +73,7 @@ public abstract class AbstractIntegrationTest {
     @Autowired protected VehiculeRepository vehiculeRepository;
     @Autowired protected AffectationRepository affectationRepository;
     @Autowired protected ConfigurationAbonnementRepository configurationAbonnementRepository;
+    @Autowired protected ServiceReceveurRepository serviceReceveurRepository;
 
     @BeforeEach
     void reinitialiserHorloge() {
@@ -138,6 +142,21 @@ public abstract class AbstractIntegrationTest {
         Controleur c = completer(new Controleur(), RoleUtilisateur.ROLE_CONTROLEUR, "Controleur");
         c.setMatricule("CTR-" + suivant());
         return utilisateurRepository.save(c);
+    }
+
+    /** Receveur avec un service ouvert : prêt à vendre à bord (règle R8). */
+    protected Controleur creerReceveurEnService() {
+        Controleur receveur = creerControleur();
+        serviceReceveurRepository.save(ServiceReceveur.builder()
+                .receveur(receveur)
+                .ouvertLe(JOUR.atTime(6, 0))
+                .statut(StatutService.OUVERT)
+                .build());
+        return receveur;
+    }
+
+    protected Administrateur creerAdmin() {
+        return utilisateurRepository.save(completer(new Administrateur(), RoleUtilisateur.ROLE_ADMIN, "Admin"));
     }
 
     protected Caissier creerCaissier() {

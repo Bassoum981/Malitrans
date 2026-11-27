@@ -18,6 +18,8 @@ import tech.bassoum.malitrans.domain.billetterie.enums.StatutTitreTransport;
 import tech.bassoum.malitrans.domain.billetterie.model.ConfigurationAbonnement;
 import tech.bassoum.malitrans.domain.billetterie.model.TitreTransport;
 import tech.bassoum.malitrans.domain.billetterie.repository.TitreTransportRepository;
+import tech.bassoum.malitrans.domain.paiement.enums.ModePaiement;
+import tech.bassoum.malitrans.domain.paiement.enums.StatutPaiement;
 import tech.bassoum.malitrans.domain.paiement.enums.TypePaiement;
 import tech.bassoum.malitrans.domain.paiement.model.Paiement;
 import tech.bassoum.malitrans.domain.paiement.repository.PaiementRepository;
@@ -44,7 +46,7 @@ public class TitreTransportService {
     private final HoraireTrajetService horaireTrajetService;
 
     @Transactional
-    public TitreTransportResponseDto souscrireOuRenouveler(SouscriptionTitreRequestDto request) {
+    public TitreTransportResponseDto souscrireOuRenouveler(SouscriptionTitreRequestDto request, Utilisateur caissier) {
         Passager passager = passagerRepository.findById(request.passagerId())
                 .orElseThrow(() -> new ResourceNotFoundException("Passager introuvable avec l'ID : " + request.passagerId()));
 
@@ -68,11 +70,12 @@ public class TitreTransportService {
         Paiement paiement = Paiement.builder()
                 .montant(config.getPrix())
                 .date(maintenant)
-                .modePaiement(BilletService.MODE_PAIEMENT_ESPECES)
+                .modePaiement(ModePaiement.ESPECES)
                 .reference(refPaiement)
-                .statut("Réussi")
+                .statut(StatutPaiement.ENCAISSE)
                 .typePaiement(TypePaiement.TITRE_TRANSPORT)
                 .passager(passager)
+                .encaissePar(caissier)
                 .build();
 
         paiement = paiementRepository.save(paiement);
@@ -174,7 +177,7 @@ public class TitreTransportService {
                 estValide,
                 t.getPassager() != null ? t.getPassager().getId() : null,
                 nomComplet,
-                t.getPaiement() != null ? t.getPaiement().getModePaiement() : null,
+                t.getPaiement() != null ? t.getPaiement().getModePaiement().name() : null,
                 t.getPaiement() != null ? t.getPaiement().getReference() : null
         );
     }

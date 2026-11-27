@@ -22,7 +22,7 @@ class VenteABordIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("R1/R6 : vente à bord en espèces pendant le trajet, billet VALIDE, vendeur tracé")
     void ventePendantLeTrajet() throws Exception {
-        Controleur receveur = creerControleur();
+        Controleur receveur = creerReceveurEnService();
         Affectation trajet = creerTrajetStandard();
         maintenant(10, 20);
 
@@ -42,7 +42,7 @@ class VenteABordIntegrationTest extends AbstractIntegrationTest {
         Passager passager = creerPassager();
         Affectation trajet = creerTrajetStandard();
         post("/api/billets/acheter", """
-                {"affectationId":%d,"passagerId":%d}""".formatted(trajet.getId(), passager.getId()), creerControleur())
+                {"affectationId":%d,"passagerId":%d}""".formatted(trajet.getId(), passager.getId()), creerReceveurEnService())
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.passagerId").value(passager.getId()));
         get("/api/billets/passager/" + passager.getId(), passager)
@@ -53,7 +53,7 @@ class VenteABordIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("R2 : montée ouverte 15 min avant le départ, fermée avant et après le trajet")
     void fenetreDeMontee() throws Exception {
-        Controleur receveur = creerControleur();
+        Controleur receveur = creerReceveurEnService();
         Affectation trajet = creerTrajetStandard(); // 10:00 → 11:00
 
         maintenant(9, 40);
@@ -77,7 +77,7 @@ class VenteABordIntegrationTest extends AbstractIntegrationTest {
         trajet.setStatut(StatutTrajet.INTERROMPU);
         affectationRepository.save(trajet);
 
-        post("/api/billets/acheter", achat(trajet), creerControleur())
+        post("/api/billets/acheter", achat(trajet), creerReceveurEnService())
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Ce trajet a été interrompu : montée impossible."));
     }
@@ -85,7 +85,7 @@ class VenteABordIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("R5 : la capacité ne bloque jamais la vente, la surcharge est signalée")
     void capaciteIndicative() throws Exception {
-        Controleur receveur = creerControleur();
+        Controleur receveur = creerReceveurEnService();
         Affectation trajet = creerTrajet(creerLigne(250), creerVehicule(1, 1), creerChauffeur(), "10:00", "11:00");
 
         for (int i = 0; i < 3; i++) {
@@ -103,7 +103,7 @@ class VenteABordIntegrationTest extends AbstractIntegrationTest {
     @Test
     @DisplayName("R7 : annulation par contre-écriture, réservée au caissier/admin, motif obligatoire")
     void annulation() throws Exception {
-        Controleur receveur = creerControleur();
+        Controleur receveur = creerReceveurEnService();
         Affectation trajet = creerTrajetStandard();
         Integer billetId = lire(post("/api/billets/acheter", achat(trajet), receveur).andReturn(), "$.id");
 

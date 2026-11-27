@@ -104,11 +104,11 @@ Livré avec un endpoint minimal d'interruption (`POST /api/trajets/{id}/interrom
 
 ### Phase 2 — Cash traçable
 
-- [ ] **Paiement immuable** : mode `ESPECES` (enum), agent encaisseur, trajet ou agence, horodatage ; aucune modification ni suppression (R6) — **M**
-- [ ] **Service du receveur** : ouverture sur un trajet / une journée, clôture — **S**
-- [ ] **Versement** : montant attendu calculé, montant remis déclaré, écart, validation par le caissier (R8) — **M**
-- [ ] Clôture de caisse du caissier d'agence (abonnements + versements reçus) — **S**
-- [ ] Rapports : recettes par agent / trajet / ligne / jour, écarts de caisse — **M**
+- [x] **Paiement immuable** : mode `ESPECES` (enum), agent encaisseur, trajet ou agence, horodatage ; aucune modification ni suppression (R6) — **M**
+- [x] **Service du receveur** : ouverture sur un trajet / une journée, clôture — **S**
+- [x] **Versement** (en fin de service) : montant attendu calculé, montant remis déclaré, écart, validation par le caissier (R8) — **M**
+- [ ] Clôture de caisse du caissier d'agence (abonnements + versements reçus) — **S** *(partiel : ses abonnements apparaissent dans le rapport par agent ; récapitulatif des versements reçus à faire)*
+- [x] Rapports : recettes du jour par agent et par ligne, billets annulés, écarts de caisse (par trajet : `GET /api/billets/trajet/{id}`) — **M**
 
 ### Phase 3 — Terrain hors ligne (R10)
 
@@ -187,6 +187,8 @@ Phase 0 (enums, tests)
 - **Phase 1** : scan abonnement exige `?affectationId=` ; souscription réservée CAISSIER/ADMIN, corps réduit à `{passagerId}`
 - **Phase 1** : statut de trajet en enum (`PLANIFIE`, `EN_COURS`, `TERMINE`, `INTERROMPU`), champ `statut` retiré de la création
 - **Phase 1** : nouveaux endpoints `POST /api/billets/{id}/annuler`, `GET /api/billets/trajet/{id}`, `POST /api/trajets/{id}/interrompre`
+- **Phase 2** : le receveur doit ouvrir son service (`POST /api/services-receveur/ouvrir`) avant de vendre, sinon 400
+- **Phase 2** : nouveaux endpoints `/api/services-receveur` (en-cours, cloturer, versement, liste) et `/api/rapports` (recettes, ecarts)
 
 ---
 
@@ -205,9 +207,9 @@ Phase 0 (enums, tests)
 | Capacité | Indicateur, pas de blocage |
 | Hors ligne | Obligatoire dès le MVP (vente et vérification) |
 | Flyway | Reporté à la mise en production |
+| Versements | En fin de service du receveur |
 
 ### Restant à prendre
 
 1. **Périmètre du pilote** : nombre de lignes et de bus.
-2. **Fréquence des versements** : à chaque fin de trajet, de service ou de journée ?
-3. **Tolérance hors ligne pour les transferts** : délai maximal entre l'émission du billet et sa présentation sur le bus suivant.
+2. **Tolérance hors ligne pour les transferts** : délai maximal entre l'émission du billet et sa présentation sur le bus suivant.

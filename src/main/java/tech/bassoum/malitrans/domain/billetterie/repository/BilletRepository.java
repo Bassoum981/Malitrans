@@ -29,4 +29,23 @@ public interface BilletRepository extends JpaRepository<Billet, Long> {
             """)
     List<Object[]> compterParAffectation(@Param("affectationIds") List<Long> affectationIds,
                                          @Param("statut") StatutBillet statut);
+
+    // Recettes billets d'une période par ligne : [ligneNumero, ligneNom, nombre, montant]
+    @Query("""
+            SELECT l.numero, l.nom, COUNT(b), SUM(p.montant) FROM Billet b
+            JOIN b.paiement p JOIN b.affectation a JOIN a.ligne l
+            WHERE b.statut = :statut AND p.date >= :debut AND p.date < :fin
+            GROUP BY l.id, l.numero, l.nom
+            ORDER BY l.numero
+            """)
+    List<Object[]> recettesParLigne(@Param("debut") java.time.LocalDateTime debut, @Param("fin") java.time.LocalDateTime fin,
+                                    @Param("statut") StatutBillet statut);
+
+    // Billets d'un statut vendus sur une période : [nombre, montant]
+    @Query("""
+            SELECT COUNT(b), COALESCE(SUM(p.montant), 0) FROM Billet b JOIN b.paiement p
+            WHERE b.statut = :statut AND p.date >= :debut AND p.date < :fin
+            """)
+    List<Object[]> totalParStatut(@Param("debut") java.time.LocalDateTime debut, @Param("fin") java.time.LocalDateTime fin,
+                                  @Param("statut") StatutBillet statut);
 }

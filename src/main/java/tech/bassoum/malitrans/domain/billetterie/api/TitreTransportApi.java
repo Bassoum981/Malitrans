@@ -25,8 +25,9 @@ public class TitreTransportApi {
 
     // Vente ou renouvellement en agence par le caissier (espèces)
     @PostMapping("/souscrire")
-    public ResponseEntity<TitreTransportResponseDto> souscrire(@Valid @RequestBody SouscriptionTitreRequestDto request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(titreTransportService.souscrireOuRenouveler(request));
+    public ResponseEntity<TitreTransportResponseDto> souscrire(@Valid @RequestBody SouscriptionTitreRequestDto request,
+                                                               @AuthenticationPrincipal Utilisateur caissier) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(titreTransportService.souscrireOuRenouveler(request, caissier));
     }
 
     @GetMapping("/passager/{passagerId}")
