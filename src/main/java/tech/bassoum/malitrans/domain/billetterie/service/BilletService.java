@@ -54,10 +54,13 @@ public class BilletService {
             throw new BusinessException("Aucune ligne ou aucun tarif n'est défini pour cette affectation.");
         }
 
-        // 3. Contrôle de capacité du bus (placement libre, assis + debout)
+        // 3. Vente impossible sur un trajet terminé (reste possible pendant le trajet : vente à bord)
+        verifierTrajetNonTermine(affectation);
+
+        // 4. Contrôle de capacité du bus (placement libre, assis + debout)
         verifierCapaciteDisponible(affectation);
 
-        // 4. Paiement de type BILLET (sans passager si achat ponctuel anonyme)
+        // 5. Paiement de type BILLET (sans passager si achat ponctuel anonyme)
         String refPaiement = (request.referencePaiement() != null && !request.referencePaiement().isBlank())
                 ? request.referencePaiement()
                 : "PAY-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
@@ -74,7 +77,7 @@ public class BilletService {
 
         paiement = paiementRepository.save(paiement);
 
-        // 5. Émission du billet ponctuel
+        // 6. Émission du billet ponctuel
         Billet billet = Billet.builder()
                 .numeroBillet(genererNumeroBillet())
                 .dateEmission(LocalDateTime.now())
@@ -140,6 +143,17 @@ public class BilletService {
         return billetRepository.findByAffectationId(affectationId).stream()
                 .map(this::mapToResponse)
                 .toList();
+    }
+
+    private void verifierTrajetNonTermine(Affectation affectation) {
+        if (affectation.getDate() == null || affectation.getHeureFin() == null) {
+            return; // Anciennes affectations sans horaire complet : pas de contrôle possible
+        }
+        LocalDateTime finTrajet = LocalDateTime.of(affectation.getDate(), affectation.getHeureFin());
+        if (finTrajet.isBefore(LocalDateTime.now())) {
+            throw new BusinessException("Ce trajet est terminé depuis le " + affectation.getDate()
+                    + " à " + affectation.getHeureFin() + " : vente impossible.");
+        }
     }
 
     private void verifierCapaciteDisponible(Affectation affectation) {

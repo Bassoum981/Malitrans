@@ -67,9 +67,13 @@ Chaque domaine suit `api/` (contrôleurs `XxxApi`) → `service/` (`@Transaction
 - `@EnableMethodSecurity` est actif : contrôle d'accès par `@PreAuthorize("hasRole('XXX')")` sur les endpoints (aujourd'hui seul `EmployeAdminApi` est protégé par rôle ; les autres APIs exigent seulement un token).
 - `Utilisateur.getAuthorities()` ajoute le préfixe `ROLE_` s'il manque : `RESPONSABLE_FLOTTE` et `AGENT_EXPLOITATION` sont stockés sans préfixe (colonne MySQL `ENUM`, valeur exposée telle quelle dans `JwtResponseDto.role`) mais deviennent `ROLE_RESPONSABLE_FLOTTE` / `ROLE_AGENT_EXPLOITATION` côté Spring Security. Ne pas renommer les valeurs de l'enum (casse les données existantes et les clients).
 
+### Exploitation
+
+Création d'affectation : `heureFin > heureDebut`, pas de chevauchement de créneau pour un même chauffeur ou véhicule à la même date, véhicule `EN_PANNE`/`EN_MAINTENANCE` refusé. Suppression refusée si des billets existent.
+
 ### Billetterie
 
-- **Billet** (`BilletService`) : achat lié à une `Affectation` ; tarif = `affectation.ligne.tarif`. Passager optionnel (billet ponctuel anonyme). **Pas de notion de siège** (placement libre, assis + debout) : la vente est bloquée quand le nombre de billets `RESERVE`/`VALIDE`/`UTILISE` de l'affectation atteint `capaciteAssise + capaciteDebout` du véhicule (capacité non renseignée = vente refusée). L'affectation est lue avec `findByIdForUpdate` (verrou pessimiste) pour éviter la survente en concurrence. Les abonnés (`TitreTransport`) ne consomment pas de place dans ce comptage. Crée un `Paiement` de type `BILLET` puis le billet `MLT-<année>-<code>` au statut `VALIDE`. Le contrôle à bord passe `VALIDE → UTILISE` (refus si `UTILISE`/`ANNULE`).
+- **Billet** (`BilletService`) : achat lié à une `Affectation` ; tarif = `affectation.ligne.tarif`. Passager optionnel (billet ponctuel anonyme). **Pas de notion de siège** (placement libre, assis + debout) : la vente est bloquée quand le nombre de billets `RESERVE`/`VALIDE`/`UTILISE` de l'affectation atteint `capaciteAssise + capaciteDebout` du véhicule (capacité non renseignée = vente refusée). Une `Affectation` = **un trajet** (date + heure début/fin), pas un service de plusieurs rotations. Vente refusée une fois `date + heureFin` passée. L'affectation est lue avec `findByIdForUpdate` (verrou pessimiste) pour éviter la survente en concurrence. Les abonnés (`TitreTransport`) ne consomment pas de place dans ce comptage. Crée un `Paiement` de type `BILLET` puis le billet `MLT-<année>-<code>` au statut `VALIDE`. Le contrôle à bord passe `VALIDE → UTILISE` (refus si `UTILISE`/`ANNULE`).
 - **TitreTransport** (abonnement) : obligatoirement rattaché à un `Passager`, code `PASS-...` pour le QR, période `dateDebut`/`dateFin`, `montantPaye` figé à la souscription, basé sur une `ConfigurationAbonnement`.
 
 ### Gestion des erreurs
