@@ -58,6 +58,35 @@ Ce qu'il crée (ou réutilise s'il existe déjà : **relançable sans doublon**)
 Il utilise le compte admin créé par `AdminInitializer` (`admin@malitrans.ml` / `Admin123!`).
 Les trajets sont créés autour de l'heure de lancement : relancer le script un autre jour pour avoir des trajets ouverts.
 
+#### Remplir la base avec un volume réaliste : `--volume`
+
+```bash
+python3 scripts/seed_dev.py --volume                # réseau complet + 7 jours de trajets
+python3 scripts/seed_dev.py --volume --jours 14     # planifier 14 jours
+python3 scripts/seed_dev.py --volume --url http://localhost:8080 \
+        --admin-email admin@malitrans.ml --admin-password 'MonMotDePasse'   # si l'admin a été modifié
+```
+
+En plus du jeu minimal, le script crée :
+
+| Élément | Détail |
+| :--- | :--- |
+| Lignes | 10 lignes de Bamako (`L-3` à `L-12`), avec de vrais arrêts, quartiers et communes ; tarifs de 200 à 400 FCFA |
+| Personnel | 15 chauffeurs, 6 contrôleurs (`controleur01` à `controleur06@malitrans.ml`), 3 caissiers (`caissier01` à `caissier03@malitrans.ml`) |
+| Flotte | 14 bus, dont un en maintenance et un au dépôt |
+| Trajets | Rotations de 05:30 à 22:00 sur les 12 lignes, aujourd'hui et pendant les N jours suivants (`--jours`, 7 par défaut) |
+| Passagers | 50 passagers aux noms maliens (`…@exemple.ml`). Environ 60 % sont abonnés, dont 3 abonnements suspendus |
+| Activité du jour | Trajets ouverts démarrés, 6 services receveurs ouverts, des billets vendus (une partie rattachée à un passager), des abonnés contrôlés, un service clôturé et versé avec un écart de -100 FCFA, une panne (trajet interrompu, bus en panne) |
+
+Tous les comptes créés ont le mot de passe `Secret123!`, modifiable avec `--mot-de-passe`.
+
+- **Relançable sans doublon** : les données sont toujours les mêmes (graine fixe). Un 2ᵉ lancement réutilise l'existant, et ne revend pas de billets à un receveur qui en a déjà vendu.
+- **Données réalistes** : tout passe par l'API, donc les règles métier sont respectées. Ça marche à l'identique sur **MySQL** et sur H2.
+- **Activité du jour** : elle n'est générée que si des trajets sont ouverts au moment du lancement (entre 05:15 et 22:00 environ).
+- **Pas d'historique de ventes** : l'API refuse les ventes en dehors de la fenêtre d'un trajet, donc aucune vente n'est créée sur les jours passés. La tendance sur 7 jours ne commence qu'à partir d'aujourd'hui.
+- **Trajets du jeu minimal** : ceux de `L-1` et `L-2` aujourd'hui ne sont jamais modifiés, pour qu'ils restent utilisables pour les tests manuels.
+- **Durée** : environ 25 s au premier lancement, environ 1 500 trajets créés.
+
 ---
 
 ## 2. App contrôleur (`malitrans_controller_app`)
