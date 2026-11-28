@@ -39,11 +39,15 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> {})
+                // Console H2 (profil h2) : affichée dans des iframes de même origine
+                .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // --- Public : documentation, connexion, inscription passager ---
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**",
                                 "/swagger-resources/**", "/webjars/**").permitAll()
+                        // --- Console H2 (dev local uniquement, active seulement avec le profil h2) ---
+                        .requestMatchers("/h2-console/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/connexion", "/api/auth/passagers/inscription").permitAll()
 
                         // --- Comptes passagers (accès à son propre compte vérifié dans PassagerApi) ---
